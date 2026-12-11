@@ -9,23 +9,30 @@ import (
 
 // BookingStatus is the lifecycle state stored on a booking row. F5 creates
 // PENDING_PAYMENT rows; a successful mock payment moves the booking to PAID,
-// while a failed attempt leaves it PENDING_PAYMENT for retry.
+// while a failed attempt leaves it PENDING_PAYMENT for retry. F10 adds
+// CANCELLED (unpaid cancel) and REFUND_PENDING/REFUNDED (paid cancel; the
+// mock settles REFUNDED immediately, REFUND_PENDING is the transient state).
 type BookingStatus string
 
 const (
 	BookingStatusPendingPayment BookingStatus = "PENDING_PAYMENT"
 	BookingStatusPaid           BookingStatus = "PAID"
+	BookingStatusCancelled      BookingStatus = "CANCELLED"
+	BookingStatusRefundPending  BookingStatus = "REFUND_PENDING"
+	BookingStatusRefunded       BookingStatus = "REFUNDED"
 )
 
 // BookingPaymentStatus is the mock-gateway state, tracked separately from
 // the booking lifecycle so a FAILED attempt stays distinguishable from a
-// never-attempted (UNPAID) hold.
+// never-attempted (UNPAID) hold. F10 adds REFUNDED for a paid-then-cancelled
+// booking; the enum name is shared with the lifecycle REFUNDED state.
 type BookingPaymentStatus string
 
 const (
-	BookingPaymentStatusUnpaid BookingPaymentStatus = "UNPAID"
-	BookingPaymentStatusPaid   BookingPaymentStatus = "PAID"
-	BookingPaymentStatusFailed BookingPaymentStatus = "FAILED"
+	BookingPaymentStatusUnpaid   BookingPaymentStatus = "UNPAID"
+	BookingPaymentStatusPaid     BookingPaymentStatus = "PAID"
+	BookingPaymentStatusFailed   BookingPaymentStatus = "FAILED"
+	BookingPaymentStatusRefunded BookingPaymentStatus = "REFUNDED"
 )
 
 type Booking struct {
@@ -52,6 +59,10 @@ type Booking struct {
 	PaymentStatus          BookingPaymentStatus `gorm:"column:payment_status"`
 	PaymentAmountCents     int64                `gorm:"column:payment_amount_cents"`
 	PaidAt                 *time.Time           `gorm:"column:paid_at"`
+	CancelReason           string               `gorm:"column:cancel_reason"`
+	CancelledAt            *time.Time           `gorm:"column:cancelled_at"`
+	RefundAmountCents      int64                `gorm:"column:refund_amount_cents"`
+	RefundedAt             *time.Time           `gorm:"column:refunded_at"`
 	HoldExpiresAt          time.Time            `gorm:"column:hold_expires_at"`
 	CreatedAt              time.Time            `gorm:"column:created_at;autoCreateTime"`
 	UpdatedAt              time.Time            `gorm:"column:updated_at;autoUpdateTime"`

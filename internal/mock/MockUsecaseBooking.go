@@ -23,6 +23,9 @@ var _ bookingusecase.BookingUsecase = &BookingUsecaseMock{}
 //			AddPassengersFunc: func(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error) {
 //				panic("mock out the AddPassengers method")
 //			},
+//			CancelBookingFunc: func(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error) {
+//				panic("mock out the CancelBooking method")
+//			},
 //			CreateFunc: func(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error) {
 //				panic("mock out the Create method")
 //			},
@@ -51,6 +54,9 @@ type BookingUsecaseMock struct {
 	// AddPassengersFunc mocks the AddPassengers method.
 	AddPassengersFunc func(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error)
 
+	// CancelBookingFunc mocks the CancelBooking method.
+	CancelBookingFunc func(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error)
+
 	// CreateFunc mocks the Create method.
 	CreateFunc func(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error)
 
@@ -77,6 +83,13 @@ type BookingUsecaseMock struct {
 			Ctx context.Context
 			// Req is the req argument value.
 			Req dto.AddBookingPassengersRequest
+		}
+		// CancelBooking holds details about calls to the CancelBooking method.
+		CancelBooking []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.CancelBookingRequest
 		}
 		// Create holds details about calls to the Create method.
 		Create []struct {
@@ -128,6 +141,7 @@ type BookingUsecaseMock struct {
 		}
 	}
 	lockAddPassengers  sync.RWMutex
+	lockCancelBooking  sync.RWMutex
 	lockCreate         sync.RWMutex
 	lockGetETicket     sync.RWMutex
 	lockGetOrder       sync.RWMutex
@@ -169,6 +183,42 @@ func (mock *BookingUsecaseMock) AddPassengersCalls() []struct {
 	mock.lockAddPassengers.RLock()
 	calls = mock.calls.AddPassengers
 	mock.lockAddPassengers.RUnlock()
+	return calls
+}
+
+// CancelBooking calls CancelBookingFunc.
+func (mock *BookingUsecaseMock) CancelBooking(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error) {
+	if mock.CancelBookingFunc == nil {
+		panic("BookingUsecaseMock.CancelBookingFunc: method is nil but BookingUsecase.CancelBooking was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.CancelBookingRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockCancelBooking.Lock()
+	mock.calls.CancelBooking = append(mock.calls.CancelBooking, callInfo)
+	mock.lockCancelBooking.Unlock()
+	return mock.CancelBookingFunc(ctx, req)
+}
+
+// CancelBookingCalls gets all the calls that were made to CancelBooking.
+// Check the length with:
+//
+//	len(mockedBookingUsecase.CancelBookingCalls())
+func (mock *BookingUsecaseMock) CancelBookingCalls() []struct {
+	Ctx context.Context
+	Req dto.CancelBookingRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.CancelBookingRequest
+	}
+	mock.lockCancelBooking.RLock()
+	calls = mock.calls.CancelBooking
+	mock.lockCancelBooking.RUnlock()
 	return calls
 }
 

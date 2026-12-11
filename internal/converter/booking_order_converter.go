@@ -6,17 +6,24 @@ import (
 )
 
 // Ticket-status values reported on order views. ISSUED mirrors the e-ticket
-// PAID gate; anything unpaid has no ticket yet.
+// PAID gate; anything unpaid or cancelled/refunded has no live ticket.
 const (
-	OrderTicketStatusIssued    = "ISSUED"
-	OrderTicketStatusNotIssued = "NOT_ISSUED"
+	OrderTicketStatusIssued      = "ISSUED"
+	OrderTicketStatusNotIssued   = "NOT_ISSUED"
+	OrderTicketStatusInvalidated = "INVALIDATED"
 )
 
 // orderTicket derives the ticket view from the booking's lifecycles: only a
-// booking PAID on both carries a QR payload, exactly like GetETicket.
+// booking PAID on both carries a QR payload, exactly like GetETicket. A
+// cancelled or refunded booking had a ticket (or was on its way to one) that
+// cancel invalidated.
 func orderTicket(booking entity.Booking) (string, string) {
 	if booking.Status == entity.BookingStatusPaid && booking.PaymentStatus == entity.BookingPaymentStatusPaid {
 		return OrderTicketStatusIssued, booking.Code
+	}
+	if booking.Status == entity.BookingStatusCancelled || booking.Status == entity.BookingStatusRefundPending ||
+		booking.Status == entity.BookingStatusRefunded || booking.PaymentStatus == entity.BookingPaymentStatusRefunded {
+		return OrderTicketStatusInvalidated, ""
 	}
 	return OrderTicketStatusNotIssued, ""
 }
@@ -39,6 +46,10 @@ func EntityBookingToDtoOrderItem(booking entity.Booking, res *dto.OrderItem) {
 	res.TotalPriceCents = booking.TotalPriceCents
 	res.PaymentAmountCents = booking.PaymentAmountCents
 	res.PaidAt = booking.PaidAt
+	res.CancelReason = booking.CancelReason
+	res.CancelledAt = booking.CancelledAt
+	res.RefundAmountCents = booking.RefundAmountCents
+	res.RefundedAt = booking.RefundedAt
 	res.HoldExpiresAt = booking.HoldExpiresAt
 	res.CreatedAt = booking.CreatedAt
 	res.TicketStatus = ticketStatus
@@ -68,6 +79,10 @@ func EntityBookingToDtoGetOrderResponse(booking entity.Booking, rows entity.Book
 	res.PassengerCount = booking.PassengerCount
 	res.PaymentAmountCents = booking.PaymentAmountCents
 	res.PaidAt = booking.PaidAt
+	res.CancelReason = booking.CancelReason
+	res.CancelledAt = booking.CancelledAt
+	res.RefundAmountCents = booking.RefundAmountCents
+	res.RefundedAt = booking.RefundedAt
 	res.HoldExpiresAt = booking.HoldExpiresAt
 	res.CreatedAt = booking.CreatedAt
 	res.TicketStatus = ticketStatus

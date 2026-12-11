@@ -280,8 +280,15 @@ func (u *BookingUsecaseImpl) MockPayment(ctx context.Context, req dto.MockPaymen
 		// Already paid: replay the stored outcome under the row lock. This
 		// check precedes the hold/roster gates so a repeat call (even "failed"
 		// or after the hold lapsed) is a no-op success, never a charge or error.
-		if booking.PaymentStatus == entity.BookingPaymentStatusPaid {
+		if booking.PaymentStatus == entity.BookingPaymentStatusPaid && booking.Status == entity.BookingStatusPaid {
 			return nil
+		}
+
+		// A cancelled or refunded booking can never be paid: its hold is void
+		// and the e-ticket was invalidated by the cancel.
+		if booking.Status != entity.BookingStatusPendingPayment || booking.PaymentStatus == entity.BookingPaymentStatusRefunded {
+			err := errkit.SetCode(errBookingAlreadyCancelled, http.StatusConflict)
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
 		}
 
 		if !now.Before(booking.HoldExpiresAt) {
@@ -417,5 +424,66 @@ func (u *BookingUsecaseImpl) GetOrder(ctx context.Context, userID int64, code st
 
 	res := dto.GetOrderResponse{}
 	converter.EntityBookingToDtoGetOrderResponse(booking, rows, &res)
+	return res, nil
+}
+
+var errBookingAlreadyCancelled = errors.New("booking has already been cancelled")
+
+// CancelBooking cancels the owner's booking, with a mock refund when the
+// booking was paid. The booking row is locked (SELECT ... FOR UPDATE) so a
+// concurrent cancel/pay serializes: a second cancel returns 409 instead of
+// double-refunding. An unpaid booking becomes CANCELLED; a PAID booking
+// becomes REFUNDED with the full snapshot total as the mock refund amount
+// (REFUND_PENDING is the transient lifecycle the mock settles immediately).
+// Cancel invalidates the e-ticket/QR: GetETicket and MockPayment reject a
+// cancelled booking. Another user's code is a 404.
+func (u *BookingUsecaseImpl) CancelBooking(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error) {
+	normalized := req
+	normalized.Code = strings.TrimSpace(req.Code)
+	normalized.Reason = strings.TrimSpace(req.Reason)
+	if err := validatorkit.Validate.Struct(&normalized); err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.CancelBookingResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
+	}
+	req = normalized
+
+	booking := entity.Booking{}
+	now := time.Now().UTC()
+	err := u.DB.Transaction(func(tx *gorm.DB) error {
+		if err := u.BookingRepository.FindByCodeAndUserIDForUpdate(ctx, tx, &booking, req.Code, req.UserID); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
+		}
+
+		switch {
+		case booking.Status == entity.BookingStatusCancelled || booking.Status == entity.BookingStatusRefunded ||
+			booking.Status == entity.BookingStatusRefundPending:
+			err := errkit.SetCode(errBookingAlreadyCancelled, http.StatusConflict)
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
+		case booking.Status == entity.BookingStatusPaid && booking.PaymentStatus == entity.BookingPaymentStatusPaid:
+			booking.Status = entity.BookingStatusRefunded
+			booking.PaymentStatus = entity.BookingPaymentStatusRefunded
+			booking.CancelReason = req.Reason
+			booking.CancelledAt = &now
+			booking.RefundAmountCents = booking.TotalPriceCents
+			booking.RefundedAt = &now
+		default:
+			booking.Status = entity.BookingStatusCancelled
+			booking.CancelReason = req.Reason
+			booking.CancelledAt = &now
+			booking.RefundAmountCents = 0
+			booking.RefundedAt = nil
+		}
+
+		if err := u.BookingRepository.Update(ctx, tx, &booking); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
+		}
+		return nil
+	})
+	if err != nil {
+		return dto.CancelBookingResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
+	}
+
+	res := dto.CancelBookingResponse{}
+	converter.EntityBookingToDtoCancelBookingResponse(booking, &res)
 	return res, nil
 }

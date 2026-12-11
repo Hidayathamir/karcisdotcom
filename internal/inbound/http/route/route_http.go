@@ -81,5 +81,6 @@ func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Contr
 	{
 		orders.Get("", controllers.BookingController.ListOrders)
 		orders.Get("/:code", controllers.BookingController.GetOrder)
+		orders.Post("/:code/cancel", controllers.BookingController.CancelBooking)
 	}
 }

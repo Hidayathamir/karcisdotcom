@@ -134,3 +134,19 @@ func (u *BookingUsecaseMwLogger) GetOrder(ctx context.Context, userID int64, cod
 
 	return res, err
 }
+
+func (u *BookingUsecaseMwLogger) CancelBooking(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.CancelBooking(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}

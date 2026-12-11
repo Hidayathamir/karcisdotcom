@@ -522,6 +522,67 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/orders/{code}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "Cancel the caller's own order with a reason. An unpaid order becomes CANCELLED; a paid order becomes REFUNDED with the full snapshot total as the mock refund amount. Cancel invalidates the e-ticket/QR. A second cancel is a 409, and another user's code is a 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookings"
+                ],
+                "summary": "Cancel an order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking Code",
+                        "name": "code",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Cancel Booking Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.CancelBookingRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_CancelBookingResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/api/users": {
             "post": {
                 "description": "Register a new user account",
@@ -788,6 +849,45 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.CancelBookingRequest": {
+            "type": "object",
+            "required": [
+                "reason"
+            ],
+            "properties": {
+                "reason": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "minLength": 1
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.CancelBookingResponse": {
+            "type": "object",
+            "properties": {
+                "cancel_reason": {
+                    "type": "string"
+                },
+                "cancelled_at": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "payment_status": {
+                    "type": "string"
+                },
+                "refund_amount_cents": {
+                    "type": "integer"
+                },
+                "refunded_at": {
+                    "type": "string"
+                },
+                "status": {
                     "type": "string"
                 }
             }
@@ -1146,6 +1246,12 @@ const docTemplate = `{
                 "cabin_class": {
                     "type": "string"
                 },
+                "cancel_reason": {
+                    "type": "string"
+                },
+                "cancelled_at": {
+                    "type": "string"
+                },
                 "code": {
                     "type": "string"
                 },
@@ -1192,6 +1298,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "qr_payload": {
+                    "type": "string"
+                },
+                "refund_amount_cents": {
+                    "type": "integer"
+                },
+                "refunded_at": {
                     "type": "string"
                 },
                 "status": {
@@ -1324,6 +1436,12 @@ const docTemplate = `{
                 "cabin_class": {
                     "type": "string"
                 },
+                "cancel_reason": {
+                    "type": "string"
+                },
+                "cancelled_at": {
+                    "type": "string"
+                },
                 "code": {
                     "type": "string"
                 },
@@ -1361,6 +1479,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "qr_payload": {
+                    "type": "string"
+                },
+                "refund_amount_cents": {
+                    "type": "integer"
+                },
+                "refunded_at": {
                     "type": "string"
                 },
                 "status": {
@@ -1526,6 +1650,23 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.AddBookingPassengersResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_CancelBookingResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.CancelBookingResponse"
                 },
                 "error_detail": {
                     "type": "string"

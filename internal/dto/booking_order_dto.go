@@ -8,7 +8,7 @@ import "time"
 // flight-search pagination defaults.
 type ListOrdersRequest struct {
 	UserID int64  `json:"user_id" validate:"required,min=1"`
-	Status string `json:"status"  validate:"omitempty,oneof=PENDING_PAYMENT PAID"`
+	Status string `json:"status"  validate:"omitempty,oneof=PENDING_PAYMENT PAID CANCELLED REFUND_PENDING REFUNDED"`
 	Page   int    `json:"page"    validate:"omitempty,min=1"`
 	Size   int    `json:"size"    validate:"omitempty,min=1,max=100"`
 }
@@ -33,6 +33,10 @@ type OrderItem struct {
 	TotalPriceCents    int64      `json:"total_price_cents"`
 	PaymentAmountCents int64      `json:"payment_amount_cents"`
 	PaidAt             *time.Time `json:"paid_at,omitempty"`
+	CancelReason       string     `json:"cancel_reason,omitempty"`
+	CancelledAt        *time.Time `json:"cancelled_at,omitempty"`
+	RefundAmountCents  int64      `json:"refund_amount_cents"`
+	RefundedAt         *time.Time `json:"refunded_at,omitempty"`
 	HoldExpiresAt      time.Time  `json:"hold_expires_at"`
 	CreatedAt          time.Time  `json:"created_at"`
 	TicketStatus       string     `json:"ticket_status"`
@@ -73,6 +77,10 @@ type GetOrderResponse struct {
 	PassengerCount         int                        `json:"passenger_count"`
 	PaymentAmountCents     int64                      `json:"payment_amount_cents"`
 	PaidAt                 *time.Time                 `json:"paid_at,omitempty"`
+	CancelReason           string                     `json:"cancel_reason,omitempty"`
+	CancelledAt            *time.Time                 `json:"cancelled_at,omitempty"`
+	RefundAmountCents      int64                      `json:"refund_amount_cents"`
+	RefundedAt             *time.Time                 `json:"refunded_at,omitempty"`
 	HoldExpiresAt          time.Time                  `json:"hold_expires_at"`
 	CreatedAt              time.Time                  `json:"created_at"`
 	TicketStatus           string                     `json:"ticket_status"`

@@ -19,6 +19,7 @@ type BookingUsecase interface {
 	MockPayment(ctx context.Context, req dto.MockPaymentRequest) (dto.MockPaymentResponse, error)
 	ListOrders(ctx context.Context, req dto.ListOrdersRequest) (dto.ListOrdersResponse, error)
 	GetOrder(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error)
+	CancelBooking(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error)
 }
 
 var _ BookingUsecase = &BookingUsecaseImpl{}

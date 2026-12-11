@@ -51,4 +51,8 @@ const (
 	PaymentStatus      Column = "payment_status"
 	PaymentAmountCents Column = "payment_amount_cents"
 	PaidAt             Column = "paid_at"
+	CancelReason       Column = "cancel_reason"
+	CancelledAt        Column = "cancelled_at"
+	RefundAmountCents  Column = "refund_amount_cents"
+	RefundedAt         Column = "refunded_at"
 )

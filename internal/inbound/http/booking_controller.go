@@ -319,3 +319,47 @@ func (c *BookingController) GetOrder(ctx *fiber.Ctx) error {
 
 	return response.Data(ctx, http.StatusOK, res)
 }
+
+// CancelBooking godoc
+//
+//	@Summary		Cancel an order
+//	@Description	Cancel the caller's own order with a reason. An unpaid order becomes CANCELLED; a paid order becomes REFUNDED with the full snapshot total as the mock refund amount. Cancel invalidates the e-ticket/QR. A second cancel is a 409, and another user's code is a 404.
+//	@Tags			bookings
+//	@Produce		json
+//	@Param			code	path	string						true	"Booking Code"
+//	@Param			request	body	dto.CancelBookingRequest	true	"Cancel Booking Request"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.CancelBookingResponse]
+//	@Failure		400	{object}	response.WebResponse[any]
+//	@Failure		404	{object}	response.WebResponse[any]
+//	@Failure		409	{object}	response.WebResponse[any]
+//	@Router			/api/orders/{code}/cancel [post]
+func (c *BookingController) CancelBooking(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	userAuth := ctxuserauth.Get(ctx.UserContext())
+	if userAuth == nil {
+		err := errkit.SetCode(errors.New("unauthorized"), http.StatusUnauthorized)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).CancelBooking")
+	}
+
+	req := dto.CancelBookingRequest{}
+	if err := ctx.BodyParser(&req); err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).CancelBooking")
+	}
+	// Owner and code come from the token and the path, never the body.
+	req.UserID = userAuth.ID
+	req.Code = ctx.Params("code")
+
+	res, err := c.Usecase.CancelBooking(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).CancelBooking")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}

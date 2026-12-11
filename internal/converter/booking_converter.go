@@ -1,6 +1,8 @@
 package converter
 
 import (
+	"time"
+
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 )
@@ -16,6 +18,23 @@ func EntityBookingToDtoMockPaymentResponse(booking entity.Booking, res *dto.Mock
 	res.PassengerCount = booking.PassengerCount
 	res.PaidAt = booking.PaidAt
 	res.HoldExpiresAt = booking.HoldExpiresAt
+}
+
+// EntityBookingToDtoCancelBookingResponse maps a cancelled booking to the
+// cancel outcome. Timestamps render RFC3339; an empty time stays empty on
+// the unpaid path (RefundedAt never set).
+func EntityBookingToDtoCancelBookingResponse(booking entity.Booking, res *dto.CancelBookingResponse) {
+	res.Code = booking.Code
+	res.Status = string(booking.Status)
+	res.PaymentStatus = string(booking.PaymentStatus)
+	res.CancelReason = booking.CancelReason
+	if booking.CancelledAt != nil {
+		res.CancelledAt = booking.CancelledAt.Format(time.RFC3339)
+	}
+	res.RefundAmountCents = booking.RefundAmountCents
+	if booking.RefundedAt != nil {
+		res.RefundedAt = booking.RefundedAt.Format(time.RFC3339)
+	}
 }
 
 // EntityBookingToDtoCreateBookingResponse maps the persisted booking,

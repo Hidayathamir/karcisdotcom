@@ -129,7 +129,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: add/extend `test/e2etest/` test for this feature's acceptance
     criteria; `make go-e2e-test` must pass (infra + `make run-all`).
 
-- [ ] **F10 — Cancel and mock refund**
+- [x] **F10 — Cancel and mock refund**
   - Add `POST /api/orders/{code}/cancel` with a reason.
   - Unpaid order becomes `CANCELLED`; paid order becomes refund mock:
     `REFUND_PENDING` then `REFUNDED` with a mock refund amount.

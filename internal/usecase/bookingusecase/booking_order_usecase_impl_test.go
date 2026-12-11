@@ -127,7 +127,7 @@ func TestListOrders_InvalidInputs(t *testing.T) {
 		req  dto.ListOrdersRequest
 	}{
 		{"no user", dto.ListOrdersRequest{}},
-		{"bad status", dto.ListOrdersRequest{UserID: 5, Status: "REFUNDED"}},
+		{"bad status", dto.ListOrdersRequest{UserID: 5, Status: "BANANA"}},
 		{"bad page", dto.ListOrdersRequest{UserID: 5, Page: -1}},
 		{"bad size", dto.ListOrdersRequest{UserID: 5, Size: 101}},
 	} {
