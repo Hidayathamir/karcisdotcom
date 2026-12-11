@@ -112,7 +112,7 @@ func TestOrderListOwnOnlyAndPagination(t *testing.T) {
 	assert.Equal(t, second.Code, body.Data.Orders[0].Code)
 
 	// Invalid filter values are a 400, never a silently empty page.
-	status, _ = getOrders(t, token, "status=REFUNDED")
+	status, _ = getOrders(t, token, "status=BANANA")
 	assert.Equal(t, http.StatusBadRequest, status)
 	status, _ = getOrders(t, token, "page=abc")
 	assert.Equal(t, http.StatusBadRequest, status)
