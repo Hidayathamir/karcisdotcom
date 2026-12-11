@@ -1,0 +1,128 @@
+package bookingusecase
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/Hidayathamir/karcisdotcom/internal/converter"
+	"github.com/Hidayathamir/karcisdotcom/internal/dto"
+	"github.com/Hidayathamir/karcisdotcom/internal/entity"
+	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
+	"github.com/Hidayathamir/karcisdotcom/pkg/validatorkit"
+	"gorm.io/gorm"
+)
+
+const (
+	defaultCabinClass     = "ECONOMY"
+	defaultPassengerCount = 1
+	holdDuration          = 15 * time.Minute
+	bookingCodeLength     = 10
+)
+
+var errNotEnoughSeats = errors.New("not enough seats left for the passenger count")
+
+// Create books a priced schedule for the authenticated user. The fare
+// lookup (404 when the schedule or fare does not exist) and the booking
+// insert run in one transaction, so the fare snapshot either commits with
+// the booking or not at all. The price is always snapshotted from the fare
+// row, never from the request: a client cannot name its own total.
+func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error) {
+	normalized := req
+	normalized.CabinClass = strings.ToUpper(strings.TrimSpace(req.CabinClass))
+	if err := validatorkit.Validate.Struct(&normalized); err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.CreateBookingResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
+	}
+	req = normalized
+
+	passengers := req.PassengerCount
+	if passengers == 0 {
+		passengers = defaultPassengerCount
+	}
+	cabinClass := req.CabinClass
+	if cabinClass == "" {
+		cabinClass = defaultCabinClass
+	}
+
+	now := time.Now().UTC()
+	booking := entity.Booking{}
+
+	// The fare read and the insert share one transaction: check-then-insert
+	// outside it would let a concurrent fare change slip between the two.
+	err := u.DB.Transaction(func(tx *gorm.DB) error {
+		row := entity.FlightScheduleFare{}
+		var err error
+		if req.FareClassID > 0 {
+			err = u.FlightFareRepository.FindFareByID(ctx, tx, &row, req.ScheduleID, req.FareClassID)
+		} else {
+			err = u.FlightFareRepository.FindFare(ctx, tx, &row, req.ScheduleID, time.Time{}, false, cabinClass)
+		}
+		if err != nil {
+			// The repository already tags a missing fare as 404; anything else
+			// stays 5xx so infra failures are not masked as not-found.
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
+		}
+		if row.SeatsLeft < passengers {
+			err := errkit.SetCode(errNotEnoughSeats, http.StatusConflict)
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
+		}
+
+		code, err := generateBookingCode()
+		if err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
+		}
+
+		fareClassID := row.FareClassID
+		booking = entity.Booking{
+			Code:                   code,
+			UserID:                 req.UserID,
+			ScheduleID:             row.ID,
+			FareClassID:            &fareClassID,
+			AirlineCode:            row.AirlineCode,
+			FlightNumber:           row.FlightNumber,
+			OriginCode:             row.OriginCode,
+			DestinationCode:        row.DestinationCode,
+			DepartureAt:            row.DepartureAt,
+			ArrivalAt:              row.ArrivalAt,
+			CabinClass:             row.CabinClass,
+			FareBasisCode:          row.FareBasisCode,
+			BasePriceCents:         row.BasePriceCents,
+			TaxCents:               row.TaxCents,
+			FeeCents:               row.FeeCents,
+			TotalPerPassengerCents: row.BasePriceCents + row.TaxCents + row.FeeCents,
+			PassengerCount:         passengers,
+			Status:                 entity.BookingStatusPendingPayment,
+			HoldExpiresAt:          now.Add(holdDuration),
+		}
+		booking.TotalPriceCents = booking.TotalPerPassengerCents * int64(passengers)
+
+		if err := u.BookingRepository.Create(ctx, tx, &booking); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
+		}
+		return nil
+	})
+	if err != nil {
+		return dto.CreateBookingResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
+	}
+
+	res := dto.CreateBookingResponse{}
+	converter.EntityBookingToDtoCreateBookingResponse(booking, &res)
+	return res, nil
+}
+
+// generateBookingCode returns a short uppercase hex code. The unique index
+// on bookings.code is the backstop: a collision fails the insert loudly
+// instead of silently overwriting another booking.
+func generateBookingCode() (string, error) {
+	buf := make([]byte, bookingCodeLength/2)
+	_, err := rand.Read(buf)
+	if err != nil {
+		return "", errkit.AddFuncName(err, "bookingusecase.generateBookingCode")
+	}
+	return strings.ToUpper(hex.EncodeToString(buf)), nil
+}

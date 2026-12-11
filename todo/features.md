@@ -87,7 +87,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: add/extend `test/e2etest/` test for this feature's acceptance
     criteria; `make go-e2e-test` must pass (infra + `make run-all`).
 
-- [ ] **F5 — Booking create with price hold**
+- [x] **F5 — Booking create with price hold**
   - Add `POST /api/bookings` for an authenticated user.
   - Create an order in `PENDING_PAYMENT` status with a generated booking
     code and a mock hold expiry (15 minutes).

@@ -15,6 +15,60 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/api/bookings": {
+            "post": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "Create a booking in PENDING_PAYMENT status with a generated booking code and a 15-minute mock hold expiry. The fare, flight and passenger count are snapped into one transaction; an unknown schedule or fare is a 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookings"
+                ],
+                "summary": "Create a booking with a price hold",
+                "parameters": [
+                    {
+                        "description": "Create Booking Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_CreateBookingResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/api/flights/search": {
             "get": {
                 "description": "Search priced flight schedules for a route, departure date (and optional return date), passenger count and cabin class. Supports one-way and round-trip search, sort by price, duration or departure time, and pagination. Unknown routes return an empty list.",
@@ -324,6 +378,109 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingRequest": {
+            "type": "object",
+            "required": [
+                "schedule_id",
+                "user_id"
+            ],
+            "properties": {
+                "cabin_class": {
+                    "type": "string",
+                    "enum": [
+                        "ECONOMY",
+                        "BUSINESS",
+                        "FIRST",
+                        "PREMIUM_ECONOMY"
+                    ]
+                },
+                "fare_class_id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "passenger_count": {
+                    "type": "integer",
+                    "maximum": 9,
+                    "minimum": 1
+                },
+                "schedule_id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "user_id": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingResponse": {
+            "type": "object",
+            "properties": {
+                "airline_code": {
+                    "type": "string"
+                },
+                "arrival_at": {
+                    "type": "string"
+                },
+                "base_price_cents": {
+                    "type": "integer"
+                },
+                "cabin_class": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "departure_at": {
+                    "type": "string"
+                },
+                "destination_code": {
+                    "type": "string"
+                },
+                "fare_basis_code": {
+                    "type": "string"
+                },
+                "fare_class_id": {
+                    "type": "integer"
+                },
+                "fee_cents": {
+                    "type": "integer"
+                },
+                "flight_number": {
+                    "type": "string"
+                },
+                "hold_expires_at": {
+                    "type": "string"
+                },
+                "origin_code": {
+                    "type": "string"
+                },
+                "passenger_count": {
+                    "type": "integer"
+                },
+                "schedule_id": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "tax_cents": {
+                    "type": "integer"
+                },
+                "total_per_passenger_cents": {
+                    "type": "integer"
+                },
+                "total_price_cents": {
+                    "type": "integer"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_Hidayathamir_karcisdotcom_internal_dto.FlightFareResponse": {
             "type": "object",
             "properties": {
@@ -657,6 +814,23 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "data": {},
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_CreateBookingResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingResponse"
+                },
                 "error_detail": {
                     "type": "string"
                 },

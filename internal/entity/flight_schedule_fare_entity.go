@@ -10,6 +10,7 @@ import (
 // used by search: a priced schedule in a single cabin/fare-basis.
 type FlightScheduleFare struct {
 	ID                 int64     `gorm:"column:id"`
+	FareClassID        int64     `gorm:"column:fare_class_id"`
 	AirlineCode        string    `gorm:"column:airline_code"`
 	FlightNumber       string    `gorm:"column:flight_number"`
 	OriginCode         string    `gorm:"column:origin_code"`

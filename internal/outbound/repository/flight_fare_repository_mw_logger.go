@@ -44,3 +44,22 @@ func (r *FlightFareRepositoryMwLogger) FindFare(ctx context.Context, db *gorm.DB
 
 	return err
 }
+
+func (r *FlightFareRepositoryMwLogger) FindFareByID(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID, fareClassID int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindFareByID(ctx, db, fare, scheduleID, fareClassID)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"schedule_id":   scheduleID,
+		"fare_class_id": fareClassID,
+		"fare":          fare,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}

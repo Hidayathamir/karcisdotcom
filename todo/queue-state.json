@@ -2,7 +2,8 @@
   "attempts": {
     "F2": 1,
     "F3": 1,
-    "F4": 1
+    "F4": 1,
+    "F5": 1
   },
   "history": [
     {
@@ -26,6 +27,13 @@
     },
     {
       "feature": "F4",
+      "impl": "done",
+      "review": "pass",
+      "tests": "pass",
+      "landed": true
+    },
+    {
+      "feature": "F5",
       "impl": "done",
       "review": "pass",
       "tests": "pass",

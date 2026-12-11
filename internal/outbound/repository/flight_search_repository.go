@@ -121,6 +121,7 @@ func searchSelectColumns() string {
 	fares := table.FareClass
 	cols := []string{
 		schedules + "." + column.ID.Str(),
+		fares + "." + column.ID.Str() + " AS " + column.FareClassID.Str(),
 		schedules + "." + column.AirlineCode.Str(),
 		schedules + "." + column.FlightNumber.Str(),
 		schedules + "." + column.OriginCode.Str(),

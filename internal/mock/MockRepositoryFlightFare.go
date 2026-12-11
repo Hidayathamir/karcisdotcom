@@ -25,6 +25,9 @@ var _ repository.FlightFareRepository = &FlightFareRepositoryMock{}
 //			FindFareFunc: func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error {
 //				panic("mock out the FindFare method")
 //			},
+//			FindFareByIDFunc: func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, fareClassID int64) error {
+//				panic("mock out the FindFareByID method")
+//			},
 //		}
 //
 //		// use mockedFlightFareRepository in code that requires repository.FlightFareRepository
@@ -34,6 +37,9 @@ var _ repository.FlightFareRepository = &FlightFareRepositoryMock{}
 type FlightFareRepositoryMock struct {
 	// FindFareFunc mocks the FindFare method.
 	FindFareFunc func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error
+
+	// FindFareByIDFunc mocks the FindFareByID method.
+	FindFareByIDFunc func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, fareClassID int64) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -54,8 +60,22 @@ type FlightFareRepositoryMock struct {
 			// CabinClass is the cabinClass argument value.
 			CabinClass string
 		}
+		// FindFareByID holds details about calls to the FindFareByID method.
+		FindFareByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Fare is the fare argument value.
+			Fare *entity.FlightScheduleFare
+			// ScheduleID is the scheduleID argument value.
+			ScheduleID int64
+			// FareClassID is the fareClassID argument value.
+			FareClassID int64
+		}
 	}
-	lockFindFare sync.RWMutex
+	lockFindFare     sync.RWMutex
+	lockFindFareByID sync.RWMutex
 }
 
 // FindFare calls FindFareFunc.
@@ -111,5 +131,53 @@ func (mock *FlightFareRepositoryMock) FindFareCalls() []struct {
 	mock.lockFindFare.RLock()
 	calls = mock.calls.FindFare
 	mock.lockFindFare.RUnlock()
+	return calls
+}
+
+// FindFareByID calls FindFareByIDFunc.
+func (mock *FlightFareRepositoryMock) FindFareByID(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, fareClassID int64) error {
+	if mock.FindFareByIDFunc == nil {
+		panic("FlightFareRepositoryMock.FindFareByIDFunc: method is nil but FlightFareRepository.FindFareByID was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		Fare        *entity.FlightScheduleFare
+		ScheduleID  int64
+		FareClassID int64
+	}{
+		Ctx:         ctx,
+		Db:          db,
+		Fare:        fare,
+		ScheduleID:  scheduleID,
+		FareClassID: fareClassID,
+	}
+	mock.lockFindFareByID.Lock()
+	mock.calls.FindFareByID = append(mock.calls.FindFareByID, callInfo)
+	mock.lockFindFareByID.Unlock()
+	return mock.FindFareByIDFunc(ctx, db, fare, scheduleID, fareClassID)
+}
+
+// FindFareByIDCalls gets all the calls that were made to FindFareByID.
+// Check the length with:
+//
+//	len(mockedFlightFareRepository.FindFareByIDCalls())
+func (mock *FlightFareRepositoryMock) FindFareByIDCalls() []struct {
+	Ctx         context.Context
+	Db          *gorm.DB
+	Fare        *entity.FlightScheduleFare
+	ScheduleID  int64
+	FareClassID int64
+} {
+	var calls []struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		Fare        *entity.FlightScheduleFare
+		ScheduleID  int64
+		FareClassID int64
+	}
+	mock.lockFindFareByID.RLock()
+	calls = mock.calls.FindFareByID
+	mock.lockFindFareByID.RUnlock()
 	return calls
 }

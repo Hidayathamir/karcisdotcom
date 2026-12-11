@@ -1,4 +1,75 @@
 definitions:
+  github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingRequest:
+    properties:
+      cabin_class:
+        enum:
+        - ECONOMY
+        - BUSINESS
+        - FIRST
+        - PREMIUM_ECONOMY
+        type: string
+      fare_class_id:
+        minimum: 1
+        type: integer
+      passenger_count:
+        maximum: 9
+        minimum: 1
+        type: integer
+      schedule_id:
+        minimum: 1
+        type: integer
+      user_id:
+        minimum: 1
+        type: integer
+    required:
+    - schedule_id
+    - user_id
+    type: object
+  github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingResponse:
+    properties:
+      airline_code:
+        type: string
+      arrival_at:
+        type: string
+      base_price_cents:
+        type: integer
+      cabin_class:
+        type: string
+      code:
+        type: string
+      created_at:
+        type: string
+      departure_at:
+        type: string
+      destination_code:
+        type: string
+      fare_basis_code:
+        type: string
+      fare_class_id:
+        type: integer
+      fee_cents:
+        type: integer
+      flight_number:
+        type: string
+      hold_expires_at:
+        type: string
+      origin_code:
+        type: string
+      passenger_count:
+        type: integer
+      schedule_id:
+        type: integer
+      status:
+        type: string
+      tax_cents:
+        type: integer
+      total_per_passenger_cents:
+        type: integer
+      total_price_cents:
+        type: integer
+      user_id:
+        type: integer
+    type: object
   github_com_Hidayathamir_karcisdotcom_internal_dto.FlightFareResponse:
     properties:
       airline_code:
@@ -239,6 +310,17 @@ definitions:
       paging:
         $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata'
     type: object
+  ? github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_CreateBookingResponse
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingResponse'
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata'
+    type: object
   ? github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_FlightFareResponse
   : properties:
       data:
@@ -298,6 +380,42 @@ info:
   contact: {}
   title: Karcisdotcom
 paths:
+  /api/bookings:
+    post:
+      description: Create a booking in PENDING_PAYMENT status with a generated booking
+        code and a 15-minute mock hold expiry. The fare, flight and passenger count
+        are snapped into one transaction; an unknown schedule or fare is a 404.
+      parameters:
+      - description: Create Booking Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_CreateBookingResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any'
+      security:
+      - SimpleApiKeyAuth: []
+      summary: Create a booking with a price hold
+      tags:
+      - bookings
   /api/flights/{schedule_id}/fare:
     get:
       description: 'Get the price breakdown for one flight schedule: base fare, taxes,

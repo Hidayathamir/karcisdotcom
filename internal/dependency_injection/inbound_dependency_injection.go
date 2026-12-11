@@ -10,17 +10,20 @@ import (
 )
 
 type Controllers struct {
-	UserController   *http.UserController
-	FlightController *http.FlightController
+	UserController    *http.UserController
+	FlightController  *http.FlightController
+	BookingController *http.BookingController
 }
 
 func SetupControllers(cfg *config.Config, usecases *Usecases) *Controllers {
 	userController := http.NewUserController(cfg, usecases.UserUsecase)
 	flightController := http.NewFlightController(cfg, usecases.FlightUsecase)
+	bookingController := http.NewBookingController(cfg, usecases.BookingUsecase)
 
 	return &Controllers{
-		UserController:   userController,
-		FlightController: flightController,
+		UserController:    userController,
+		FlightController:  flightController,
+		BookingController: bookingController,
 	}
 }
 

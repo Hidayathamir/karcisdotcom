@@ -37,4 +37,9 @@ const (
 	DeletedAt          Column = "deleted_at"
 	BaggageAllowanceKg Column = "baggage_allowance_kg"
 	Refundable         Column = "refundable"
+	FareClassID        Column = "fare_class_id"
+	UserID             Column = "user_id"
+	HoldExpiresAt      Column = "hold_expires_at"
+	TotalPriceCents    Column = "total_price_cents"
+	PassengerCount     Column = "passenger_count"
 )

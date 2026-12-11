@@ -1,0 +1,32 @@
+package converter
+
+import (
+	"github.com/Hidayathamir/karcisdotcom/internal/dto"
+	"github.com/Hidayathamir/karcisdotcom/internal/entity"
+)
+
+// EntityBookingToDtoCreateBookingResponse maps the persisted booking,
+// including its fare snapshot, to the create response.
+func EntityBookingToDtoCreateBookingResponse(booking entity.Booking, res *dto.CreateBookingResponse) {
+	res.Code = booking.Code
+	res.UserID = booking.UserID
+	res.ScheduleID = booking.ScheduleID
+	res.FareClassID = booking.FareClassID
+	res.AirlineCode = booking.AirlineCode
+	res.FlightNumber = booking.FlightNumber
+	res.OriginCode = booking.OriginCode
+	res.DestinationCode = booking.DestinationCode
+	res.DepartureAt = booking.DepartureAt
+	res.ArrivalAt = booking.ArrivalAt
+	res.CabinClass = booking.CabinClass
+	res.FareBasisCode = booking.FareBasisCode
+	res.BasePriceCents = booking.BasePriceCents
+	res.TaxCents = booking.TaxCents
+	res.FeeCents = booking.FeeCents
+	res.TotalPerPassengerCents = booking.TotalPerPassengerCents
+	res.TotalPriceCents = booking.TotalPriceCents
+	res.PassengerCount = booking.PassengerCount
+	res.Status = string(booking.Status)
+	res.HoldExpiresAt = booking.HoldExpiresAt
+	res.CreatedAt = booking.CreatedAt
+}

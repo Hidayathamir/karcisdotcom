@@ -2,6 +2,7 @@ package dependency_injection
 
 import (
 	"github.com/Hidayathamir/karcisdotcom/internal/config"
+	"github.com/Hidayathamir/karcisdotcom/internal/usecase/bookingusecase"
 	"github.com/Hidayathamir/karcisdotcom/internal/usecase/flightusecase"
 	"github.com/Hidayathamir/karcisdotcom/internal/usecase/idempotencyusecase"
 	"github.com/Hidayathamir/karcisdotcom/internal/usecase/userusecase"
@@ -12,6 +13,7 @@ type Usecases struct {
 	UserUsecase        userusecase.UserUsecase
 	IdempotencyUsecase idempotencyusecase.IdempotencyUsecase
 	FlightUsecase      flightusecase.FlightUsecase
+	BookingUsecase     bookingusecase.BookingUsecase
 }
 
 func SetupUsecases(
@@ -34,9 +36,14 @@ func SetupUsecases(
 	flightUsecase = flightusecase.NewFlightUsecase(cfg, db, repositories.FlightSearchRepository, repositories.FlightFareRepository)
 	flightUsecase = flightusecase.NewFlightUsecaseMwLogger(flightUsecase)
 
+	var bookingUsecase bookingusecase.BookingUsecase
+	bookingUsecase = bookingusecase.NewBookingUsecase(cfg, db, repositories.BookingRepository, repositories.FlightFareRepository)
+	bookingUsecase = bookingusecase.NewBookingUsecaseMwLogger(bookingUsecase)
+
 	return &Usecases{
 		UserUsecase:        userUsecase,
 		IdempotencyUsecase: idempotencyUsecase,
 		FlightUsecase:      flightUsecase,
+		BookingUsecase:     bookingUsecase,
 	}
 }
