@@ -1,0 +1,65 @@
+package config
+
+const (
+	AppName = "app.name"
+	AppEnv  = "app.env"
+
+	AuthEnforceEmailVerification = "auth.enforce_email_verification"
+
+	AuthJWTSecret        = "auth.jwt.secret"
+	AuthJWTIssuer        = "auth.jwt.issuer"
+	AuthJWTExpireSeconds = "auth.jwt.expire_seconds"
+
+	AWSRegion       = "aws.region"
+	AWSBaseEndpoint = "aws.base_endpoint"
+
+	DatabaseMigrations   = "database.migrations"
+	DatabaseSeeds        = "database.seeds"
+	DatabaseUsername     = "database.username"
+	DatabasePassword     = "database.password"
+	DatabaseHost         = "database.host"
+	DatabasePort         = "database.port"
+	DatabaseName         = "database.name"
+	DatabasePoolIdle     = "database.pool.idle"
+	DatabasePoolMax      = "database.pool.max"
+	DatabasePoolLifetime = "database.pool.lifetime"
+
+	ElasticsearchAddress = "elasticsearch.address"
+
+	EmailSMTPHost        = "email.smtp.host"
+	EmailSMTPPort        = "email.smtp.port"
+	EmailFrom            = "email.from"
+	EmailVerificationURL = "email.verification_url"
+
+	ImageMaxUploadBytes = "image.max_upload_bytes"
+
+	KafkaBootstrapServers   = "kafka.bootstrap.servers"
+	KafkaAutoOffsetReset    = "kafka.auto.offset.reset"
+	KafkaConsumerMaxRetries = "kafka.consumer.max_retries"
+	KafkaProducerEnabled    = "kafka.producer.enabled"
+
+	OutboxPollIntervalSeconds = "outbox.poll_interval_seconds"
+	OutboxBatchSize           = "outbox.batch_size"
+
+	LogLevel = "log.level"
+
+	IdempotencyCleanupIntervalSeconds = "idempotency.cleanup_interval_seconds"
+
+	RateLimitEnabled            = "ratelimit.enabled"
+	RateLimitGuestMax           = "ratelimit.guest_max"
+	RateLimitGuestWindowSeconds = "ratelimit.guest_window_seconds"
+	RateLimitLoginMax           = "ratelimit.login_max"
+	RateLimitLoginWindowSeconds = "ratelimit.login_window_seconds"
+
+	RedisHost     = "redis.host"
+	RedisPort     = "redis.port"
+	RedisDB       = "redis.db"
+	RedisUsername = "redis.username"
+	RedisPassword = "redis.password"
+
+	TelemetryOTLPEndpoint = "telemetry.otlp.endpoint"
+
+	WebPort              = "web.port"
+	WebPrefork           = "web.prefork"
+	WebExposeErrorDetail = "web.expose_error_detail"
+)

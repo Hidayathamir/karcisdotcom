@@ -1,0 +1,10 @@
+{
+    "emeraldwalk.runonsave": {
+        "commands": [
+            {
+                "match": "\\.go$",
+                "cmd": "go run ./scripts/addfuncname ${file}"
+            }
+        ]
+    }
+}

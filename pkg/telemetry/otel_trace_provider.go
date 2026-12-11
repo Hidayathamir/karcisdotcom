@@ -1,0 +1,72 @@
+package telemetry
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/Hidayathamir/karcisdotcom/internal/config"
+	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/sdk/resource"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	semconv "go.opentelemetry.io/otel/semconv/v1.20.0"
+	"go.opentelemetry.io/otel/trace"
+)
+
+var tracer trace.Tracer = otel.Tracer(instrumentationScope)
+
+func InitTraceProvider(cfg *config.Config) Stop {
+	exporter := newSpanExporter(cfg)
+
+	tp := sdktrace.NewTracerProvider(
+		sdktrace.WithSampler(sdktrace.AlwaysSample()),
+		sdktrace.WithBatcher(exporter),
+		sdktrace.WithResource(
+			resource.NewWithAttributes(
+				semconv.SchemaURL,
+				semconv.ServiceNameKey.String(cfg.GetAppName()),
+			),
+		),
+	)
+
+	otel.SetTracerProvider(tp)
+
+	tracer = tp.Tracer(cfg.GetAppName())
+
+	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
+
+	stop := func() {
+		err := tp.ForceFlush(context.Background())
+		if err != nil {
+			fmt.Println(errkit.AddFuncName(err, "telemetry.InitTraceProvider"))
+		}
+		err = tp.Shutdown(context.Background())
+		if err != nil {
+			fmt.Println(errkit.AddFuncName(err, "telemetry.InitTraceProvider"))
+		}
+	}
+
+	return stop
+}
+
+func newSpanExporter(cfg *config.Config) sdktrace.SpanExporter {
+	endpoint := cfg.GetTelemetryOTLPEndpoint()
+	if endpoint == "" {
+		err := fmt.Errorf("missing OTLP endpoint configuration")
+		panic(err)
+	}
+
+	options := []otlptracegrpc.Option{
+		otlptracegrpc.WithEndpoint(endpoint),
+		otlptracegrpc.WithInsecure(),
+	}
+
+	exporter, err := otlptracegrpc.New(context.Background(), options...)
+	if err != nil {
+		panic(err)
+	}
+
+	return exporter
+}

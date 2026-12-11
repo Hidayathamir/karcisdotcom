@@ -1,0 +1,95 @@
+{
+  "app": {
+    "name": "github.com/Hidayathamir/karcisdotcom",
+    "env": "development"
+  },
+  "auth": {
+    "jwt": {
+      "secret": "",
+      "issuer": "github.com/Hidayathamir/karcisdotcom",
+      "expire_seconds": 3600
+    }
+  },
+  "aws": {
+    "region": "us-east-1",
+    "base_endpoint": "http://localhost:9100"
+  },
+  "database": {
+    "migrations": "db/migrations",
+    "seeds": "db/seeds",
+    "username": "postgres",
+    "password": "postgres",
+    "host": "localhost",
+    "port": 5432,
+    "name": "karcisdotcom",
+    "pool": {
+      "idle": 10,
+      "max": 100,
+      "lifetime": 300
+    }
+  },
+  "elasticsearch": {
+    "address": "http://localhost:9200"
+  },
+  "email": {
+    "smtp": {
+      "host": "localhost",
+      "port": 1025
+    },
+    "from": "no-reply@karcisdotcom.local",
+    "verification_url": "http://localhost:3000/api/users/_verify_email"
+  },
+  "image": {
+    "max_upload_bytes": 10485760
+  },
+  "kafka": {
+    "bootstrap": {
+      "servers": "localhost:9093"
+    },
+    "auto": {
+      "offset": {
+        "reset": "earliest"
+      }
+    },
+    "consumer": {
+      "max_retries": 3
+    },
+    "producer": {
+      "enabled": true
+    }
+  },
+  "idempotency": {
+    "cleanup_interval_seconds": 3600
+  },
+  "outbox": {
+    "poll_interval_seconds": 5,
+    "batch_size": 100
+  },
+  "log": {
+    "level": "trace"
+  },
+  "redis": {
+    "host": "localhost",
+    "port": 6379,
+    "db": 0,
+    "username": "",
+    "password": ""
+  },
+  "ratelimit": {
+    "enabled": true,
+    "guest_max": 10,
+    "guest_window_seconds": 60,
+    "login_max": 5,
+    "login_window_seconds": 300
+  },
+  "telemetry": {
+    "otlp": {
+      "endpoint": "localhost:4317"
+    }
+  },
+  "web": {
+    "prefork": false,
+    "port": 3000,
+    "expose_error_detail": false
+  }
+}
