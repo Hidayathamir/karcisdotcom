@@ -69,7 +69,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
     schedule rows are queryable via the repositories (direct DB check is
     acceptable here; no HTTP endpoint exists yet).
 
-- [ ] **F3 — Flight search API**
+- [x] **F3 — Flight search API**
   - Add `GET /api/flights/search` with origin, destination, departure date,
     optional return date, passenger count, and cabin class.
   - Support one-way and round-trip search from the seeded schedules.

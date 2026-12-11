@@ -1,4 +1,80 @@
 definitions:
+  github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchItem:
+    properties:
+      airline_code:
+        type: string
+      arrival_at:
+        type: string
+      baggage_allowance_kg:
+        type: number
+      base_price_cents:
+        type: integer
+      cabin_class:
+        type: string
+      departure_at:
+        type: string
+      destination_code:
+        type: string
+      duration_minutes:
+        type: integer
+      fare_basis_code:
+        type: string
+      fee_cents:
+        type: integer
+      flight_number:
+        type: string
+      origin_code:
+        type: string
+      price_cents:
+        type: integer
+      refundable:
+        type: boolean
+      schedule_id:
+        type: integer
+      seats_left:
+        type: integer
+      tax_cents:
+        type: integer
+      total_price_cents:
+        type: integer
+    type: object
+  github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchResponse:
+    properties:
+      cabin_class:
+        type: string
+      departure_date:
+        type: string
+      destination:
+        type: string
+      flights:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchItem'
+        type: array
+      origin:
+        type: string
+      page:
+        type: integer
+      passengers:
+        type: integer
+      return_date:
+        type: string
+      return_flights:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchItem'
+        type: array
+      return_total_item:
+        type: integer
+      return_total_page:
+        type: integer
+      size:
+        type: integer
+      sort:
+        type: string
+      total_item:
+        type: integer
+      total_page:
+        type: integer
+    type: object
   github_com_Hidayathamir_karcisdotcom_internal_dto.LoginUserRequest:
     properties:
       password:
@@ -110,6 +186,17 @@ definitions:
       total_page:
         type: integer
     type: object
+  ? github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_FlightSearchResponse
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchResponse'
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata'
+    type: object
   ? github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_UserLoginResponse
   : properties:
       data:
@@ -147,6 +234,62 @@ info:
   contact: {}
   title: Karcisdotcom
 paths:
+  /api/flights/search:
+    get:
+      description: Search priced flight schedules for a route, departure date (and
+        optional return date), passenger count and cabin class. Supports one-way and
+        round-trip search, sort by price, duration or departure time, and pagination.
+        Unknown routes return an empty list.
+      parameters:
+      - description: Origin airport code (IATA, e.g. CGK)
+        in: query
+        name: origin
+        required: true
+        type: string
+      - description: Destination airport code (IATA, e.g. DPS)
+        in: query
+        name: destination
+        required: true
+        type: string
+      - description: Departure date (YYYY-MM-DD)
+        in: query
+        name: departure_date
+        required: true
+        type: string
+      - description: Return date for round-trip (YYYY-MM-DD)
+        in: query
+        name: return_date
+        type: string
+      - description: Passenger count (1-9, default 1)
+        in: query
+        name: passengers
+        type: integer
+      - description: Cabin class (ECONOMY, BUSINESS, ...; default ECONOMY)
+        in: query
+        name: cabin_class
+        type: string
+      - description: Sort by price, duration or departure (default departure)
+        in: query
+        name: sort
+        type: string
+      - description: Page number (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_FlightSearchResponse'
+      summary: Search flights
+      tags:
+      - flights
   /api/users:
     post:
       description: Register a new user account

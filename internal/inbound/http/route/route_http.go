@@ -40,6 +40,11 @@ func setupGuestRoute(router fiber.Router, controllers *dependency_injection.Cont
 		users.Post("/_login", middlewares.RateLimitGuestMiddleware, middlewares.LoginRateLimitMiddleware, controllers.UserController.Login)
 		users.Get("/_verify_email", middlewares.RateLimitGuestMiddleware, controllers.UserController.VerifyEmail)
 	}
+
+	flights := router.Group("/flights")
+	{
+		flights.Get("/search", controllers.FlightController.Search)
+	}
 }
 
 func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Controllers) {

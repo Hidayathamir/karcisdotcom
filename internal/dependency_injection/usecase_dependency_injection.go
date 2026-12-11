@@ -2,6 +2,7 @@ package dependency_injection
 
 import (
 	"github.com/Hidayathamir/karcisdotcom/internal/config"
+	"github.com/Hidayathamir/karcisdotcom/internal/usecase/flightusecase"
 	"github.com/Hidayathamir/karcisdotcom/internal/usecase/idempotencyusecase"
 	"github.com/Hidayathamir/karcisdotcom/internal/usecase/userusecase"
 	"gorm.io/gorm"
@@ -10,6 +11,7 @@ import (
 type Usecases struct {
 	UserUsecase        userusecase.UserUsecase
 	IdempotencyUsecase idempotencyusecase.IdempotencyUsecase
+	FlightUsecase      flightusecase.FlightUsecase
 }
 
 func SetupUsecases(
@@ -28,8 +30,13 @@ func SetupUsecases(
 	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, messagings.EmailProducer, emails.Sender, caches.UserCache)
 	userUsecase = userusecase.NewUserUsecaseMwLogger(userUsecase)
 
+	var flightUsecase flightusecase.FlightUsecase
+	flightUsecase = flightusecase.NewFlightUsecase(cfg, db, repositories.FlightSearchRepository)
+	flightUsecase = flightusecase.NewFlightUsecaseMwLogger(flightUsecase)
+
 	return &Usecases{
 		UserUsecase:        userUsecase,
 		IdempotencyUsecase: idempotencyUsecase,
+		FlightUsecase:      flightUsecase,
 	}
 }

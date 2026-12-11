@@ -117,13 +117,6 @@ func registerAndLoginDefaultUser(t *testing.T) string {
 	return loginDefaultUser(t)
 }
 
-func registerAndLoginUser(t *testing.T, username, password, name string) string {
-	t.Helper()
-
-	registerUser(t, username, password, name)
-	return loginUser(t, username, password)
-}
-
 func bearerToken(token string) string {
 	return "Bearer " + token
 }

@@ -12,6 +12,4 @@ func (t Topic) DLQ() string {
 	return t.Primary + ".dlq"
 }
 
-var (
-	EmailVerification = Topic{Primary: "email.verification"}
-)
+var EmailVerification = Topic{Primary: "email.verification"}

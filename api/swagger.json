@@ -5,6 +5,85 @@
         "contact": {}
     },
     "paths": {
+        "/api/flights/search": {
+            "get": {
+                "description": "Search priced flight schedules for a route, departure date (and optional return date), passenger count and cabin class. Supports one-way and round-trip search, sort by price, duration or departure time, and pagination. Unknown routes return an empty list.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "flights"
+                ],
+                "summary": "Search flights",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Origin airport code (IATA, e.g. CGK)",
+                        "name": "origin",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Destination airport code (IATA, e.g. DPS)",
+                        "name": "destination",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Departure date (YYYY-MM-DD)",
+                        "name": "departure_date",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Return date for round-trip (YYYY-MM-DD)",
+                        "name": "return_date",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Passenger count (1-9, default 1)",
+                        "name": "passengers",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cabin class (ECONOMY, BUSINESS, ...; default ECONOMY)",
+                        "name": "cabin_class",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort by price, duration or departure (default departure)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page number (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_FlightSearchResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/users": {
             "post": {
                 "description": "Register a new user account",
@@ -176,6 +255,121 @@
         }
     },
     "definitions": {
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchItem": {
+            "type": "object",
+            "properties": {
+                "airline_code": {
+                    "type": "string"
+                },
+                "arrival_at": {
+                    "type": "string"
+                },
+                "baggage_allowance_kg": {
+                    "type": "number"
+                },
+                "base_price_cents": {
+                    "type": "integer"
+                },
+                "cabin_class": {
+                    "type": "string"
+                },
+                "departure_at": {
+                    "type": "string"
+                },
+                "destination_code": {
+                    "type": "string"
+                },
+                "duration_minutes": {
+                    "type": "integer"
+                },
+                "fare_basis_code": {
+                    "type": "string"
+                },
+                "fee_cents": {
+                    "type": "integer"
+                },
+                "flight_number": {
+                    "type": "string"
+                },
+                "origin_code": {
+                    "type": "string"
+                },
+                "price_cents": {
+                    "type": "integer"
+                },
+                "refundable": {
+                    "type": "boolean"
+                },
+                "schedule_id": {
+                    "type": "integer"
+                },
+                "seats_left": {
+                    "type": "integer"
+                },
+                "tax_cents": {
+                    "type": "integer"
+                },
+                "total_price_cents": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchResponse": {
+            "type": "object",
+            "properties": {
+                "cabin_class": {
+                    "type": "string"
+                },
+                "departure_date": {
+                    "type": "string"
+                },
+                "destination": {
+                    "type": "string"
+                },
+                "flights": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchItem"
+                    }
+                },
+                "origin": {
+                    "type": "string"
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "passengers": {
+                    "type": "integer"
+                },
+                "return_date": {
+                    "type": "string"
+                },
+                "return_flights": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchItem"
+                    }
+                },
+                "return_total_item": {
+                    "type": "integer"
+                },
+                "return_total_page": {
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "sort": {
+                    "type": "string"
+                },
+                "total_item": {
+                    "type": "integer"
+                },
+                "total_page": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_Hidayathamir_karcisdotcom_internal_dto.LoginUserRequest": {
             "type": "object",
             "required": [
@@ -322,6 +516,23 @@
                 },
                 "total_page": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_FlightSearchResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata"
                 }
             }
         },
