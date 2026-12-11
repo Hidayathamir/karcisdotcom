@@ -1,6 +1,8 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" },
+    { "action": "*", "resource": "../*", "effect": "deny" },
     { "action": "edit", "resource": "internal/mock/*", "effect": "deny" },
     { "action": "edit", "resource": "api/*", "effect": "deny" },
     { "action": "edit", "resource": "logs/*", "effect": "deny" }

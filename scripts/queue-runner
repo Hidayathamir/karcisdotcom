@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""Unattended queue: one fresh opencode session per unchecked feature.
+
+Flow per feature (no human in the loop, never asks the user):
+  1. Runner branches feat/f<N>-<slug> from main and opens a fresh session
+     in the shared service on this project (visible in the TUI).
+  2. Session implements the feature, spawns a reviewer SUBAGENT to review
+     its diff against the board acceptance + AGENTS.md, fixes findings
+     (max 2 rounds), runs unit + e2e tests, ticks the box, one commit.
+  3. Runner polls the session tree (root + children) until idle, then
+     verifies: outcome succeeded, box ticked, exactly 1 commit on the
+     branch, clean tree. Runner merges --ff-only to main and pushes main
+     (SSH URL; the HTTPS remote has no credential in unattended shells).
+  4. Failure at any step: queue stops, branch is kept, reason is logged.
+     Rerunning resumes the same feature on its existing branch.
+
+Project boundary: sessions get location=<this repo> and an edit-deny for
+../* ; board + prompt forbid outside access. Reviewer is a subagent inside
+the implementer session, not a separate session and not the user.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BOARD = ROOT / "todo" / "features.md"
+STATE = ROOT / "todo" / "queue-state.json"
+LOG = ROOT / "logs" / "queue-runner.log"
+
+PENDING_RE = re.compile(r"^- \[ \] \*\*(F\d+)\b")
+DONE_RE = re.compile(r"^- \[x\] \*\*(F\d+)\b", re.I)
+BRANCH_RE = re.compile(r"^feat/(f\d+)-")
+
+
+def log(msg):
+    line = f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {msg}"
+    print(line, flush=True)
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    with LOG.open("a", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+
+
+def slug(title):
+    s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    return s[:40].strip("-") or "feature"
+
+
+def branch_for(fid, title):
+    return f"feat/{fid.lower()}-{slug(title)}"
+
+
+def cur_branch():
+    return git("branch", "--show-current").stdout.strip()
+
+
+def count_ahead(base, ref):
+    out = git("rev-list", "--count", f"{base}..{ref}").stdout.strip()
+    return int(out or 0)
+
+
+def api(method, path, body=None):
+    """Call the shared opencode service through its CLI."""
+    cmd = ["opencode", "api", method, path]
+    if body is not None:
+        cmd += ["--data", json.dumps(body)]
+    res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"api {method} {path} failed: {(res.stdout + res.stderr)[:400]}")
+    text = res.stdout.strip()
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return text
+
+
+def board_ids():
+    done, pending = [], []
+    for line in BOARD.read_text(encoding="utf-8").splitlines():
+        if (m := DONE_RE.match(line)):
+            done.append(m.group(1))
+        elif (m := PENDING_RE.match(line)):
+            pending.append(m.group(1))
+    return done, pending
+
+
+def next_feature():
+    """First unchecked feature id, or None. Read fresh every time: the
+    session itself ticks the box, and that tick marks the feature done."""
+    _, pending = board_ids()
+    return pending[0] if pending else None
+
+
+def feature_title(feature_id):
+    """Title without the id prefix (session title already prepends it)."""
+    for line in BOARD.read_text(encoding="utf-8").splitlines():
+        if line.startswith("- [") and f"**{feature_id} " in line:
+            title = line.split("**", 1)[1].split("**", 1)[0].strip()
+            return title[len(feature_id):].lstrip(" —-") or feature_id
+    return feature_id
+
+
+def load_state():
+    if STATE.exists():
+        try:
+            state = json.loads(STATE.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            state = {}
+        state.setdefault("attempts", {})
+        state.setdefault("history", [])
+        for fid, entry in (state.get("tasks") or {}).items():  # old shape
+            state["attempts"].setdefault(fid, int(entry.get("attempts", 0)))
+        state.pop("tasks", None)
+        return state
+    return {"attempts": {}, "history": []}
+
+
+def save_state(state):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
+
+def active_sessions():
+    res = api("get", "/api/session/active") or {}
+    return set((res.get("data") or {}).keys())
+
+
+def session_info(sid):
+    res = api("get", f"/api/session/{sid}") or {}
+    return res.get("data") or {}
+
+
+def all_sessions():
+    res = api("get", "/api/session?limit=200") or {}
+    data = res.get("data") if isinstance(res, dict) else res
+    return data if isinstance(data, list) else []
+
+
+def descendants(root_id, sessions):
+    """Every session that hangs off root_id, transitively (parentID walk)."""
+    children = {}
+    for s in sessions:
+        if s.get("parentID"):
+            children.setdefault(s["parentID"], []).append(s["id"])
+    out, stack = [], [root_id]
+    while stack:
+        for kid in children.get(stack.pop(), []):
+            out.append(kid)
+            stack.append(kid)
+    return out
+
+
+def tree_running(root_id):
+    """True while root_id or any descendant is still running."""
+    active = active_sessions()
+    if root_id in active:
+        return True
+    return any(sid in active for sid in descendants(root_id, all_sessions()))
+
+
+def tail_reply(sid):
+    """Last assistant text of a session, trimmed for the report."""
+    res = api("get", f"/api/session/{sid}/message?limit=20&order=desc") or {}
+    data = res.get("data") if isinstance(res, dict) else res
+    if not isinstance(data, list):
+        return ""
+    for item in data:
+        role = item.get("role") or (item.get("info") or {}).get("role")
+        if role != "assistant":
+            continue
+        for part in item.get("parts") or []:
+            if part.get("type") == "text" and part.get("text"):
+                return part["text"].strip()[-600:]
+    return ""
+
+
+def ssh_push_url():
+    """SSH form of origin (unattended push has no HTTPS credential)."""
+    url = git("remote", "get-url", "origin").stdout.strip()
+    m = re.match(r"https://github\.com/(.+)$", url)
+    if m:
+        path = m.group(1)
+        return f"git@github.com:{path if path.endswith('.git') else path + '.git'}"
+    return url
+
+
+def local_branches():
+    out = git("branch", "--format=%(refname:short)").stdout
+    return [b.strip() for b in out.splitlines() if b.strip()]
+
+
+def merge_and_push(branch, no_push):
+    """Fast-forward main to branch and push. Returns (ok, pushed, reason)."""
+    if cur_branch() != "main":
+        r = git("checkout", "main")
+        if r.returncode != 0:
+            return False, False, f"checkout main failed: {(r.stdout + r.stderr)[:300]}"
+    r = git("merge", "--ff-only", branch)
+    if r.returncode != 0:
+        return False, False, f"ff-merge {branch} failed: {(r.stdout + r.stderr)[:300]}"
+    if no_push:
+        return True, False, "merged to main (push skipped: --no-push)"
+    url = ssh_push_url()
+    r = git("push", url, "main")
+    if r.returncode != 0:
+        return False, False, f"push failed ({url}): {(r.stdout + r.stderr)[:400]}"
+    return True, True, "merged and pushed to main"
+
+
+def recover_done_branches(no_push):
+    """Feature ticked + committed but a past run died before merge: finish
+    the merge/push now so no completed work is stranded on its branch."""
+    done, _ = board_ids()
+    for branch in local_branches():
+        m = BRANCH_RE.match(branch)
+        if not m or m.group(1).upper() not in done:
+            continue
+        if count_ahead("main", branch) != 1:
+            log(f"recover: skip {branch} (not exactly 1 commit ahead of main); manual check needed")
+            continue
+        log(f"recover: merging finished {branch} to main")
+        ok, pushed, reason = merge_and_push(branch, no_push)
+        log(f"recover: {reason}")
+        if not ok:
+            return False
+        git("branch", "-d", branch)
+    return True
+
+
+def run_feature(feature_id, branch, resume, args):
+    title = feature_title(feature_id)
+    log(f"start {feature_id}: {title} on {branch}{' (resume)' if resume else ''}")
+
+    body = {
+        "title": f"{feature_id} — {title}"[:80],
+        "location": {"directory": str(ROOT)},
+        "permissions": [{"action": "edit", "resource": "../*", "effect": "deny"}],
+    }
+    if args.model:
+        provider_id, _, model_id = args.model.partition("/")
+        body["model"] = {"providerID": provider_id, "id": model_id}
+    created = api("post", "/api/session", body)
+    sid = (created or {}).get("data", {}).get("id")
+    if not sid:
+        raise RuntimeError(f"session create failed for {feature_id}")
+    log(f"session {sid}")
+
+    prompt = (
+        "go implement the next feature.\n\n"
+        f"The feature board (todo/features.md) is the source of truth. "
+        f"The next unchecked feature is {feature_id} ({title}). "
+        f"You are on branch {branch} in this project. "
+        "Rules: work ONLY inside this project directory — never read or write "
+        "files outside it, and never ask the user anything; if blocked, stop "
+        "and say so in your final message. Follow todo/features.md and "
+        "AGENTS.md exactly: implement only this one feature, add/extend e2e "
+        "tests in test/e2etest/ for its acceptance criteria, and make "
+        "go-test, check-rules and go-e2e-test (infra + make run-all) pass.\n"
+        "Review: before committing, spawn a reviewer subagent (general) to "
+        "review your full diff (git status, git diff, and new files) against "
+        f"this feature's acceptance criteria and AGENTS.md. Fix every finding "
+        "it raises, then have it re-review. Max 2 review rounds; if it still "
+        "fails, do not commit — stop and report the findings.\n"
+        "Finish (only after review PASS): tick the box for "
+        f"{feature_id} in todo/features.md and make exactly ONE commit on "
+        "this branch. Do NOT merge and do NOT push — the runner merges to "
+        "main and pushes after checking your work. Then stop."
+    )
+    if resume:
+        prompt += (
+            f"\nNote: branch {branch} already existed (resume). If it already "
+            f"contains a complete, reviewed, tested commit for {feature_id}, "
+            "verify it (tests + reviewer subagent) and stop without a new commit."
+        )
+    api("post", f"/api/session/{sid}/prompt", {"text": prompt})
+
+    started = time.time()
+    while tree_running(sid):
+        if args.timeout and time.time() - started > args.timeout:
+            log(f"timeout {feature_id}; interrupting {sid}")
+            try:
+                api("post", f"/api/session/{sid}/interrupt")
+            except RuntimeError as exc:
+                log(f"interrupt failed: {exc}")
+            break
+        time.sleep(args.poll)
+
+    info = session_info(sid)
+    outcome = info.get("outcome") or "unknown"
+    reply = tail_reply(sid)
+    done, _ = board_ids()
+    still_pending = feature_id not in done
+    log(f"end {feature_id}: outcome={outcome} board_still_pending={still_pending}")
+    return {"id": sid, "outcome": outcome, "pending": still_pending, "reply": reply}
+
+
+def verify_branch(feature_id, branch, result):
+    """Plumbing gate after the session idles. Returns (ok, reason).
+    Code quality is the reviewer subagent's job; this only proves the
+    branch is mergeable: right branch, 1 commit, box ticked, clean tree."""
+    if result["outcome"] != "succeeded":
+        return False, f"session outcome={result['outcome']}"
+    if result["pending"]:
+        return False, "board box not ticked"
+    if cur_branch() != branch:
+        return False, f"on branch {cur_branch()!r}, expected {branch!r}"
+    ahead = count_ahead("main", branch)
+    if ahead != 1:
+        return False, f"expected exactly 1 commit on {branch}, found {ahead}"
+    dirty = [l for l in git("status", "--porcelain").stdout.splitlines() if l.strip() and not l.startswith("?? logs/")]
+    if dirty:
+        return False, f"working tree dirty after session ({len(dirty)} entr{'y' if len(dirty) == 1 else 'ies'})"
+    return True, "ok"
+
+
+def cmd_list(_args):
+    state = load_state()
+    done, pending = board_ids()
+    for line in BOARD.read_text(encoding="utf-8").splitlines():
+        m = DONE_RE.match(line) or PENDING_RE.match(line)
+        if m:
+            fid = m.group(1)
+            mark = "x" if fid in done else " "
+            print(f"[{mark}] {fid}  attempts={state['attempts'].get(fid, 0)}")
+    print(f"\nnext: {next_feature() or 'board complete'}")
+    if pending:
+        fid = pending[0]
+        print(f"branch for next: {branch_for(fid, feature_title(fid))}")
+
+
+def cmd_dry_run(args):
+    fid = next_feature()
+    if not fid:
+        print("board complete")
+        return
+    branch = branch_for(fid, feature_title(fid))
+    print(f"would branch {branch} from main and start a fresh session in {ROOT}")
+    print(f"  title : {fid} — {feature_title(fid)}")
+    print(f"  model : {args.model or 'server default'}")
+    print("  prompt: go implement the next feature. (next unchecked = " + fid + ")")
+    print("  review: implementer spawns a reviewer subagent; max 2 rounds, then stop+report")
+    print(f"  wait  : until {fid} session and all children go idle (poll {args.poll}s)")
+    print("  merge : ff-only to main, then push main (SSH)" + (" — skipped (--no-push)" if args.no_push else ""))
+    limit = f"{args.timeout}s" if args.timeout else "none"
+    scope = args.max_tasks or "all remaining"
+    print(f"  stop  : on failure, or after {scope}, or timeout {limit}")
+
+
+def guard_clean_tree():
+    """Refuse to start with uncommitted changes: leftover edits would ride
+    along into the feature session's commit."""
+    res = git("status", "--porcelain")
+    dirty = [l for l in res.stdout.splitlines() if l.strip() and not l.startswith("?? logs/")]
+    if dirty:
+        print("uncommitted changes — commit or stash them first:")
+        for line in dirty[:20]:
+            print("  " + line)
+        sys.exit(1)
+
+
+def guard_on_main():
+    if cur_branch() != "main":
+        print(f"not on main (on {cur_branch()!r}) — checkout main first, or use --force to continue on this branch's base")
+        sys.exit(1)
+
+
+def guard_idle(extra_allow):
+    """Refuse to start while other sessions run, so the board is not raced:
+    two sessions would pick the same unchecked feature."""
+    active = active_sessions() - set(extra_allow)
+    if active:
+        print("sessions still running (start later or interrupt them):")
+        for sid in sorted(active):
+            print(f"  {sid}  {session_info(sid).get('title', '')}")
+        sys.exit(1)
+
+
+def cmd_run(args):
+    if not BOARD.exists():
+        sys.exit(f"missing feature board: {BOARD}")
+    if not args.force:
+        guard_clean_tree()
+        guard_on_main()
+        guard_idle([])
+    state = load_state()
+    runs = 0
+
+    if not recover_done_branches(args.no_push):
+        log("stop: recovery merge/push failed; resolve manually, then rerun")
+        return 1
+
+    while args.max_tasks == 0 or runs < args.max_tasks:
+        fid = next_feature()
+        if not fid:
+            log("board complete")
+            break
+        branch = branch_for(fid, feature_title(fid))
+        resume = branch in local_branches()
+        if cur_branch() != branch:
+            r = git("checkout", branch) if resume else git("checkout", "-b", branch, "main")
+            if r.returncode != 0:
+                log(f"stop: cannot enter {branch}: {(r.stdout + r.stderr)[:300]}")
+                return 1
+        log(f"branch {branch} ready (resume={resume})")
+
+        state["attempts"][fid] = state["attempts"].get(fid, 0) + 1
+        save_state(state)
+
+        result = run_feature(fid, branch, resume, args)
+        result.update({"feature": fid, "branch": branch, "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+        state["history"].append(result)
+        save_state(state)
+        runs += 1
+
+        ok, reason = verify_branch(fid, branch, result)
+        if not ok:
+            log(f"stop: {fid} not merged — {reason}. Branch kept ({branch}); fix it, then rerun the same command")
+            return 1
+
+        ok, pushed, reason = merge_and_push(branch, args.no_push)
+        result["merged"] = ok
+        result["pushed"] = pushed
+        result["merge_reason"] = reason
+        save_state(state)
+        if not ok:
+            log(f"stop: {fid} committed on {branch} but not landed — {reason}. Branch kept; rerun after fixing")
+            return 1
+        git("branch", "-d", branch)
+        log(f"landed {fid}: {reason}; branch {branch} deleted")
+
+    log(f"done; {runs} feature(s) processed. next: {next_feature() or 'board complete'}")
+    return 0
+
+
+def main():
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--poll", type=float, default=10, help="seconds between idle checks")
+    common.add_argument("--max-tasks", type=int, default=0,
+                        help="features to run this invocation (0 = all remaining)")
+    common.add_argument("--timeout", type=int, default=0, help="per-feature timeout in seconds (0 = none)")
+    common.add_argument("--force", action="store_true", help="skip the clean-tree, on-main and idle-session guards")
+    common.add_argument("--no-push", action="store_true", help="merge to main but do not push")
+    common.add_argument("--model", default=os.environ.get("QUEUE_MODEL"),
+                        help="provider/model for each session, e.g. kenari-2/muse-ember-1-1")
+
+    parser = argparse.ArgumentParser(description="Run one session per unchecked feature.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("run", parents=[common], help="run features until failure or --max-tasks")
+    sub.add_parser("list", parents=[common], help="show the board and attempt counts")
+    sub.add_parser("dry-run", parents=[common], help="show what would run, start nothing")
+    args = parser.parse_args()
+
+    if not shutil.which("opencode"):
+        sys.exit("opencode CLI not found on PATH")
+
+    code = {"run": cmd_run, "list": cmd_list, "dry-run": cmd_dry_run}[args.cmd](args)
+    raise SystemExit(code or 0)
+
+
+if __name__ == "__main__":
+    main()

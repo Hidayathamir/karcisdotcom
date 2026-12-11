@@ -190,3 +190,14 @@ check-tools:
 # TEMPLATE_NOT_INITIALIZED marker is deleted on success.
 init-project:
 	@go run ./scripts/initproject -name "$(NAME)" -module "$(MODULE)" -db "$(DB)"
+
+# Queue runner: one fresh opencode session per unchecked feature in todo/features.md.
+# Usage: make queue-list | make queue-dry-run | make queue-run [MODEL=provider/model] [MAX_TASKS=n]
+queue-list:
+	python3 scripts/queue-runner list
+
+queue-dry-run:
+	python3 scripts/queue-runner dry-run $(if $(MODEL),--model $(MODEL),)
+
+queue-run:
+	python3 scripts/queue-runner run $(if $(MODEL),--model $(MODEL),) --max-tasks $(or $(MAX_TASKS),0) $(if $(NO_PUSH),--no-push,)
