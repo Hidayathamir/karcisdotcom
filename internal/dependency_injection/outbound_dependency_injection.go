@@ -38,9 +38,13 @@ func SetupMessagings(cfg *config.Config, repositories *Repositories) *Messagings
 }
 
 type Repositories struct {
-	UserRepository        repository.UserRepository
-	OutboxRepository      repository.OutboxRepository
-	IdempotencyRepository repository.IdempotencyRepository
+	UserRepository           repository.UserRepository
+	OutboxRepository         repository.OutboxRepository
+	IdempotencyRepository    repository.IdempotencyRepository
+	AirportRepository        repository.AirportRepository
+	AirlineRepository        repository.AirlineRepository
+	FlightScheduleRepository repository.FlightScheduleRepository
+	FareClassRepository      repository.FareClassRepository
 }
 
 func SetupRepositories(cfg *config.Config) *Repositories {
@@ -56,10 +60,30 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 	idempotencyRepository = repository.NewIdempotencyRepository(cfg)
 	idempotencyRepository = repository.NewIdempotencyRepositoryMwLogger(idempotencyRepository)
 
+	var airportRepository repository.AirportRepository
+	airportRepository = repository.NewAirportRepository(cfg)
+	airportRepository = repository.NewAirportRepositoryMwLogger(airportRepository)
+
+	var airlineRepository repository.AirlineRepository
+	airlineRepository = repository.NewAirlineRepository(cfg)
+	airlineRepository = repository.NewAirlineRepositoryMwLogger(airlineRepository)
+
+	var flightScheduleRepository repository.FlightScheduleRepository
+	flightScheduleRepository = repository.NewFlightScheduleRepository(cfg)
+	flightScheduleRepository = repository.NewFlightScheduleRepositoryMwLogger(flightScheduleRepository)
+
+	var fareClassRepository repository.FareClassRepository
+	fareClassRepository = repository.NewFareClassRepository(cfg)
+	fareClassRepository = repository.NewFareClassRepositoryMwLogger(fareClassRepository)
+
 	return &Repositories{
-		UserRepository:        userRepository,
-		OutboxRepository:      outboxRepository,
-		IdempotencyRepository: idempotencyRepository,
+		UserRepository:           userRepository,
+		OutboxRepository:         outboxRepository,
+		IdempotencyRepository:    idempotencyRepository,
+		AirportRepository:        airportRepository,
+		AirlineRepository:        airlineRepository,
+		FlightScheduleRepository: flightScheduleRepository,
+		FareClassRepository:      fareClassRepository,
 	}
 }
 

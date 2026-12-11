@@ -52,7 +52,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: kept suites (user/email verification) still pass via
     `make go-e2e-test`; no demo e2e file remains.
 
-- [ ] **F2 — Flight catalog schema and mock seed**
+- [x] **F2 — Flight catalog schema and mock seed**
   - Add migrations and entities for airports, airlines, flight schedules
     (legs with departure/arrival times), and fare classes.
   - Add table/column constants, repositories with `_mw_logger` decorators,

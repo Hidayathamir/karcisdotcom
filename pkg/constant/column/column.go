@@ -20,4 +20,13 @@ const (
 	Username          Column = "username"
 	Status            Column = "status"
 	VerificationToken Column = "verification_token"
+	Code              Column = "code"
+	AirlineCode       Column = "airline_code"
+	FlightNumber      Column = "flight_number"
+	OriginCode        Column = "origin_code"
+	DestinationCode   Column = "destination_code"
+	DepartureAt       Column = "departure_at"
+	ScheduleID        Column = "schedule_id"
+	CabinClass        Column = "cabin_class"
+	FareBasisCode     Column = "fare_basis_code"
 )
