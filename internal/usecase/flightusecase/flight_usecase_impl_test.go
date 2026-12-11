@@ -2,6 +2,7 @@ package flightusecase_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -184,4 +185,102 @@ func TestSearchFlights_PassengersReachRepository(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, 4, gotPassengers)
+}
+
+func fareRow() entity.FlightScheduleFare {
+	dep := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+	return entity.FlightScheduleFare{
+		ID: 7, AirlineCode: "GA", FlightNumber: "GA401", OriginCode: "CGK", DestinationCode: "DPS",
+		DepartureAt: dep, ArrivalAt: dep.Add(3 * time.Hour),
+		CabinClass: "ECONOMY", FareBasisCode: "Y",
+		BasePriceCents: 850000, TaxCents: 120000, FeeCents: 35000,
+		BaggageAllowanceKg: 20, Refundable: true, SeatsLeft: 42,
+	}
+}
+
+func TestGetFare_Totals(t *testing.T) {
+	u, repo := newFlightFareUsecase(t)
+	stubFindFare(repo, fareRow())
+
+	res, err := u.GetFare(context.Background(), dto.FlightFareRequest{
+		ScheduleID: 7, Date: "2026-12-20", Passengers: 2,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, int64(7), res.ScheduleID)
+	assert.Equal(t, "ECONOMY", res.CabinClass)
+	assert.Equal(t, int64(1005000), res.TotalPerPassengerCents)
+	assert.Equal(t, int64(2010000), res.TotalPriceCents)
+	assert.Equal(t, res.BasePriceCents+res.TaxCents+res.FeeCents, res.TotalPerPassengerCents)
+	assert.Equal(t, res.TotalPerPassengerCents*2, res.TotalPriceCents)
+	assert.Equal(t, 20.0, res.BaggageAllowanceKg)
+	assert.True(t, res.Refundable)
+	assert.Equal(t, 42, res.SeatsLeft)
+	assert.Equal(t, "2026-12-20", res.Date)
+}
+
+func TestGetFare_NotFound(t *testing.T) {
+	u, repo := newFlightFareUsecase(t)
+	repo.FindFareFunc = func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error {
+		err := errors.New("record not found")
+		err = errkit.SetCode(err, http.StatusNotFound)
+		return err
+	}
+
+	_, err := u.GetFare(context.Background(), dto.FlightFareRequest{ScheduleID: 999})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusNotFound, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestGetFare_InfraErrorStays5xx(t *testing.T) {
+	u, repo := newFlightFareUsecase(t)
+	repo.FindFareFunc = func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error {
+		return errors.New("connection refused")
+	}
+
+	_, err := u.GetFare(context.Background(), dto.FlightFareRequest{ScheduleID: 7})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusInternalServerError, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestGetFare_InvalidInputs(t *testing.T) {
+	u, repo := newFlightFareUsecase(t)
+	stubFindFare(repo, fareRow())
+
+	cases := []dto.FlightFareRequest{
+		{ScheduleID: 0},
+		{ScheduleID: 7, Passengers: 10},
+		{ScheduleID: 7, Date: "bogus"},
+		{ScheduleID: 7, Date: "2026-12-20", DepartureDate: "2026-12-21"},
+		{ScheduleID: 7, CabinClass: "bogus"},
+	}
+	for _, tc := range cases {
+		_, err := u.GetFare(context.Background(), tc)
+		require.Error(t, err, "%+v", tc)
+		assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode, "%+v", tc)
+	}
+}
+
+func TestGetFare_DefaultsAndAlias(t *testing.T) {
+	u, repo := newFlightFareUsecase(t)
+	var gotHasDate bool
+	var gotCabin string
+	repo.FindFareFunc = func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error {
+		gotHasDate = hasDate
+		gotCabin = cabinClass
+		*fare = fareRow()
+		return nil
+	}
+
+	res, err := u.GetFare(context.Background(), dto.FlightFareRequest{ScheduleID: 7, DepartureDate: "2026-12-20"})
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Passengers)
+	assert.True(t, gotHasDate)
+	assert.Equal(t, "ECONOMY", gotCabin)
+	assert.Equal(t, "2026-12-20", res.Date)
+
+	res, err = u.GetFare(context.Background(), dto.FlightFareRequest{ScheduleID: 7, CabinClass: "economy"})
+	require.NoError(t, err)
+	assert.False(t, gotHasDate)
+	assert.Equal(t, "ECONOMY", gotCabin)
+	assert.Equal(t, "2026-12-20", res.Date)
 }

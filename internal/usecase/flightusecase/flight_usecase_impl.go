@@ -126,6 +126,100 @@ func (u *FlightUsecaseImpl) SearchFlights(ctx context.Context, req dto.FlightSea
 	return res, nil
 }
 
+// GetFare returns the fare detail for one schedule. An unknown schedule or
+// fare is a 404 from the repository; an invalid date, passenger count or
+// cabin is a 400. Totals always equal (base+taxes+fees) x passengers.
+func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error) {
+	normalized := req
+	normalized.CabinClass = strings.ToUpper(strings.TrimSpace(req.CabinClass))
+	if err := validatorkit.Validate.Struct(&normalized); err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.FlightFareResponse{}, errkit.AddFuncName(err, "flightusecase.(*FlightUsecaseImpl).GetFare")
+	}
+	req = normalized
+
+	// Date and departure_date are aliases; both present must name the same
+	// calendar day (compare parsed dates, so YYYY-MM-DD and an RFC3339
+	// timestamp for the same day agree) so a caller never gets a fare for a
+	// different day than it asked about.
+	dateValue := strings.TrimSpace(req.Date)
+	departureValue := strings.TrimSpace(req.DepartureDate)
+
+	hasDate := dateValue != "" || departureValue != ""
+	var date time.Time
+	if hasDate {
+		var parsed time.Time
+		var err error
+		if dateValue != "" {
+			parsed, err = parseFlightDate(dateValue)
+			if err != nil {
+				err = errkit.SetCode(err, http.StatusBadRequest)
+				return dto.FlightFareResponse{}, errkit.AddFuncName(err, "flightusecase.(*FlightUsecaseImpl).GetFare")
+			}
+		}
+		if departureValue != "" {
+			other, err := parseFlightDate(departureValue)
+			if err != nil {
+				err = errkit.SetCode(err, http.StatusBadRequest)
+				return dto.FlightFareResponse{}, errkit.AddFuncName(err, "flightusecase.(*FlightUsecaseImpl).GetFare")
+			}
+			if dateValue != "" && !other.Equal(parsed) {
+				err := errors.New("date and departure_date must match")
+				err = errkit.SetCode(err, http.StatusBadRequest)
+				return dto.FlightFareResponse{}, errkit.AddFuncName(err, "flightusecase.(*FlightUsecaseImpl).GetFare")
+			}
+			parsed = other
+		}
+		date = parsed
+	}
+
+	passengers := req.Passengers
+	if passengers == 0 {
+		passengers = defaultPassengers
+	}
+	cabinClass := req.CabinClass
+	if cabinClass == "" {
+		cabinClass = defaultCabinClass
+	}
+
+	row := entity.FlightScheduleFare{}
+	err := u.FlightFareRepository.FindFare(ctx, u.DB, &row, req.ScheduleID, date, hasDate, cabinClass)
+	if err != nil {
+		// The repository already tags a missing fare as 404; anything else
+		// stays 5xx. Forcing 404 here would mask infra failures.
+		return dto.FlightFareResponse{}, errkit.AddFuncName(err, "flightusecase.(*FlightUsecaseImpl).GetFare")
+	}
+
+	schedule := entity.FlightSchedule{
+		ID:              row.ID,
+		AirlineCode:     row.AirlineCode,
+		FlightNumber:    row.FlightNumber,
+		OriginCode:      row.OriginCode,
+		DestinationCode: row.DestinationCode,
+		DepartureAt:     row.DepartureAt,
+		ArrivalAt:       row.ArrivalAt,
+	}
+	fare := entity.FareClass{
+		ScheduleID:         row.ID,
+		CabinClass:         row.CabinClass,
+		FareBasisCode:      row.FareBasisCode,
+		BasePriceCents:     row.BasePriceCents,
+		TaxCents:           row.TaxCents,
+		FeeCents:           row.FeeCents,
+		BaggageAllowanceKg: row.BaggageAllowanceKg,
+		Refundable:         row.Refundable,
+		SeatsLeft:          row.SeatsLeft,
+	}
+
+	res := dto.FlightFareResponse{}
+	if hasDate {
+		converter.EntityFlightScheduleAndFareToDtoFlightFareResponse(schedule, fare, passengers, date.Format(flightDateLayout), &res)
+	} else {
+		converter.EntityFlightScheduleAndFareToDtoFlightFareResponse(schedule, fare, passengers, schedule.DepartureAt.Format(flightDateLayout), &res)
+	}
+	return res, nil
+}
+
 // searchLeg runs one repository search and maps rows to DTOs. An empty
 // result is a valid empty page, not an error.
 func (u *FlightUsecaseImpl) searchLeg(ctx context.Context, origin, destination string, date time.Time, cabinClass, sort string, passengers, page, size int) ([]dto.FlightSearchItem, int64, error) {

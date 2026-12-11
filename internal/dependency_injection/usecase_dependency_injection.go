@@ -31,7 +31,7 @@ func SetupUsecases(
 	userUsecase = userusecase.NewUserUsecaseMwLogger(userUsecase)
 
 	var flightUsecase flightusecase.FlightUsecase
-	flightUsecase = flightusecase.NewFlightUsecase(cfg, db, repositories.FlightSearchRepository)
+	flightUsecase = flightusecase.NewFlightUsecase(cfg, db, repositories.FlightSearchRepository, repositories.FlightFareRepository)
 	flightUsecase = flightusecase.NewFlightUsecaseMwLogger(flightUsecase)
 
 	return &Usecases{

@@ -45,6 +45,45 @@ type FlightSearchItem struct {
 	Refundable         bool      `json:"refundable"`
 }
 
+// FlightFareRequest is the input for GET /api/flights/{schedule_id}/fare.
+// ScheduleID comes from the path; Date is the departure calendar date
+// (YYYY-MM-DD, RFC3339 also accepted) and DepartureDate is its alias.
+// CabinClass defaults to ECONOMY and is case-insensitive. When a cabin has
+// several fare bases, the cheapest is returned. An omitted date matches any
+// departure day.
+type FlightFareRequest struct {
+	ScheduleID    int64  `json:"schedule_id"    validate:"required,min=1"`
+	Date          string `json:"date"           validate:"omitempty"`
+	DepartureDate string `json:"departure_date" validate:"omitempty"`
+	Passengers    int    `json:"passengers"     validate:"omitempty,min=1,max=9"`
+	CabinClass    string `json:"cabin_class"    validate:"omitempty,oneof=ECONOMY BUSINESS FIRST PREMIUM_ECONOMY"`
+}
+
+// FlightFareResponse is the price breakdown for one fare: the per-passenger
+// total is base+taxes+fees and TotalPriceCents scales it by Passengers.
+type FlightFareResponse struct {
+	ScheduleID             int64     `json:"schedule_id"`
+	AirlineCode            string    `json:"airline_code"`
+	FlightNumber           string    `json:"flight_number"`
+	OriginCode             string    `json:"origin_code"`
+	DestinationCode        string    `json:"destination_code"`
+	DepartureAt            time.Time `json:"departure_at"`
+	ArrivalAt              time.Time `json:"arrival_at"`
+	DurationMinutes        int64     `json:"duration_minutes"`
+	Date                   string    `json:"date"`
+	CabinClass             string    `json:"cabin_class"`
+	FareBasisCode          string    `json:"fare_basis_code"`
+	BasePriceCents         int64     `json:"base_price_cents"`
+	TaxCents               int64     `json:"tax_cents"`
+	FeeCents               int64     `json:"fee_cents"`
+	TotalPerPassengerCents int64     `json:"total_per_passenger_cents"`
+	TotalPriceCents        int64     `json:"total_price_cents"`
+	Passengers             int       `json:"passengers"`
+	BaggageAllowanceKg     float64   `json:"baggage_allowance_kg"`
+	Refundable             bool      `json:"refundable"`
+	SeatsLeft              int       `json:"seats_left"`
+}
+
 // FlightSearchResponse carries one page of outbound options; TotalItem/
 // TotalPage describe that leg. For a round-trip search ReturnFlights holds
 // the same page window of return options (origin/destination swapped) and

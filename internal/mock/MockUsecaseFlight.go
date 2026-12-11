@@ -20,6 +20,9 @@ var _ flightusecase.FlightUsecase = &FlightUsecaseMock{}
 //
 //		// make and configure a mocked flightusecase.FlightUsecase
 //		mockedFlightUsecase := &FlightUsecaseMock{
+//			GetFareFunc: func(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error) {
+//				panic("mock out the GetFare method")
+//			},
 //			SearchFlightsFunc: func(ctx context.Context, req dto.FlightSearchRequest) (dto.FlightSearchResponse, error) {
 //				panic("mock out the SearchFlights method")
 //			},
@@ -30,11 +33,21 @@ var _ flightusecase.FlightUsecase = &FlightUsecaseMock{}
 //
 //	}
 type FlightUsecaseMock struct {
+	// GetFareFunc mocks the GetFare method.
+	GetFareFunc func(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error)
+
 	// SearchFlightsFunc mocks the SearchFlights method.
 	SearchFlightsFunc func(ctx context.Context, req dto.FlightSearchRequest) (dto.FlightSearchResponse, error)
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// GetFare holds details about calls to the GetFare method.
+		GetFare []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.FlightFareRequest
+		}
 		// SearchFlights holds details about calls to the SearchFlights method.
 		SearchFlights []struct {
 			// Ctx is the ctx argument value.
@@ -43,7 +56,44 @@ type FlightUsecaseMock struct {
 			Req dto.FlightSearchRequest
 		}
 	}
+	lockGetFare       sync.RWMutex
 	lockSearchFlights sync.RWMutex
+}
+
+// GetFare calls GetFareFunc.
+func (mock *FlightUsecaseMock) GetFare(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error) {
+	if mock.GetFareFunc == nil {
+		panic("FlightUsecaseMock.GetFareFunc: method is nil but FlightUsecase.GetFare was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.FlightFareRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockGetFare.Lock()
+	mock.calls.GetFare = append(mock.calls.GetFare, callInfo)
+	mock.lockGetFare.Unlock()
+	return mock.GetFareFunc(ctx, req)
+}
+
+// GetFareCalls gets all the calls that were made to GetFare.
+// Check the length with:
+//
+//	len(mockedFlightUsecase.GetFareCalls())
+func (mock *FlightUsecaseMock) GetFareCalls() []struct {
+	Ctx context.Context
+	Req dto.FlightFareRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.FlightFareRequest
+	}
+	mock.lockGetFare.RLock()
+	calls = mock.calls.GetFare
+	mock.lockGetFare.RUnlock()
+	return calls
 }
 
 // SearchFlights calls SearchFlightsFunc.

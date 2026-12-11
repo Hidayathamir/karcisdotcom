@@ -46,6 +46,7 @@ type Repositories struct {
 	FlightScheduleRepository repository.FlightScheduleRepository
 	FareClassRepository      repository.FareClassRepository
 	FlightSearchRepository   repository.FlightSearchRepository
+	FlightFareRepository     repository.FlightFareRepository
 }
 
 func SetupRepositories(cfg *config.Config) *Repositories {
@@ -81,6 +82,10 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 	flightSearchRepository = repository.NewFlightSearchRepository(cfg)
 	flightSearchRepository = repository.NewFlightSearchRepositoryMwLogger(flightSearchRepository)
 
+	var flightFareRepository repository.FlightFareRepository
+	flightFareRepository = repository.NewFlightFareRepository(cfg)
+	flightFareRepository = repository.NewFlightFareRepositoryMwLogger(flightFareRepository)
+
 	return &Repositories{
 		UserRepository:           userRepository,
 		OutboxRepository:         outboxRepository,
@@ -90,6 +95,7 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 		FlightScheduleRepository: flightScheduleRepository,
 		FareClassRepository:      fareClassRepository,
 		FlightSearchRepository:   flightSearchRepository,
+		FlightFareRepository:     flightFareRepository,
 	}
 }
 

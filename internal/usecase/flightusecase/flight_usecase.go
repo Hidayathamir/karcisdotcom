@@ -13,6 +13,7 @@ import (
 
 type FlightUsecase interface {
 	SearchFlights(ctx context.Context, req dto.FlightSearchRequest) (dto.FlightSearchResponse, error)
+	GetFare(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error)
 }
 
 var _ FlightUsecase = &FlightUsecaseImpl{}
@@ -22,16 +23,19 @@ type FlightUsecaseImpl struct {
 	DB     *gorm.DB
 
 	FlightSearchRepository repository.FlightSearchRepository
+	FlightFareRepository   repository.FlightFareRepository
 }
 
 func NewFlightUsecase(
 	Cfg *config.Config,
 	DB *gorm.DB,
 	FlightSearchRepository repository.FlightSearchRepository,
+	FlightFareRepository repository.FlightFareRepository,
 ) *FlightUsecaseImpl {
 	return &FlightUsecaseImpl{
 		Config:                 Cfg,
 		DB:                     DB,
 		FlightSearchRepository: FlightSearchRepository,
+		FlightFareRepository:   FlightFareRepository,
 	}
 }

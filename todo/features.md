@@ -79,7 +79,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: add/extend `test/e2etest/` test for this feature's acceptance
     criteria; `make go-e2e-test` must pass (infra + `make run-all`).
 
-- [ ] **F4 — Fare detail API**
+- [x] **F4 — Fare detail API**
   - Add `GET /api/flights/{schedule_id}/fare` with date and passenger count.
   - Return price breakdown: base fare, taxes, fees, and total per passenger.
   - Return baggage allowance, refundable flag, and mock seats left.

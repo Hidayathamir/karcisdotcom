@@ -19,6 +19,12 @@ func Setup(app *fiber.App, controllers *dependency_injection.Controllers, middle
 
 	setupGuestRoute(api, controllers, middlewares)
 
+	// Fare detail is public: register it on the guest chain, outside the
+	// AuthMiddleware group below (Fiber applies group middleware to every
+	// route registered on the group, so an authenticated registration would
+	// 401 unauthenticated fare lookups).
+	setupFlightRoute(api, controllers)
+
 	authenticated := api.Group("", middlewares.AuthMiddleware)
 	setupAuthRoute(authenticated, controllers)
 }
@@ -44,6 +50,13 @@ func setupGuestRoute(router fiber.Router, controllers *dependency_injection.Cont
 	flights := router.Group("/flights")
 	{
 		flights.Get("/search", controllers.FlightController.Search)
+	}
+}
+
+func setupFlightRoute(router fiber.Router, controllers *dependency_injection.Controllers) {
+	flights := router.Group("/flights")
+	{
+		flights.Get("/:schedule_id/fare", controllers.FlightController.GetFare)
 	}
 }
 

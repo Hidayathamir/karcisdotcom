@@ -1,4 +1,47 @@
 definitions:
+  github_com_Hidayathamir_karcisdotcom_internal_dto.FlightFareResponse:
+    properties:
+      airline_code:
+        type: string
+      arrival_at:
+        type: string
+      baggage_allowance_kg:
+        type: number
+      base_price_cents:
+        type: integer
+      cabin_class:
+        type: string
+      date:
+        type: string
+      departure_at:
+        type: string
+      destination_code:
+        type: string
+      duration_minutes:
+        type: integer
+      fare_basis_code:
+        type: string
+      fee_cents:
+        type: integer
+      flight_number:
+        type: string
+      origin_code:
+        type: string
+      passengers:
+        type: integer
+      refundable:
+        type: boolean
+      schedule_id:
+        type: integer
+      seats_left:
+        type: integer
+      tax_cents:
+        type: integer
+      total_per_passenger_cents:
+        type: integer
+      total_price_cents:
+        type: integer
+    type: object
   github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchItem:
     properties:
       airline_code:
@@ -186,6 +229,27 @@ definitions:
       total_page:
         type: integer
     type: object
+  github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any:
+    properties:
+      data: {}
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata'
+    type: object
+  ? github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_FlightFareResponse
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.FlightFareResponse'
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata'
+    type: object
   ? github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_FlightSearchResponse
   : properties:
       data:
@@ -234,6 +298,47 @@ info:
   contact: {}
   title: Karcisdotcom
 paths:
+  /api/flights/{schedule_id}/fare:
+    get:
+      description: 'Get the price breakdown for one flight schedule: base fare, taxes,
+        fees and total per passenger, scaled by the passenger count. Also returns
+        baggage allowance, refundable flag and mock seats left.'
+      parameters:
+      - description: Flight schedule ID
+        in: path
+        name: schedule_id
+        required: true
+        type: integer
+      - description: Departure date (YYYY-MM-DD, alias departure_date)
+        in: query
+        name: date
+        type: string
+      - description: Passenger count (1-9, default 1)
+        in: query
+        name: passengers
+        type: integer
+      - description: Cabin class (ECONOMY, BUSINESS, ...; default ECONOMY)
+        in: query
+        name: cabin_class
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_FlightFareResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any'
+      summary: Get fare detail
+      tags:
+      - flights
   /api/flights/search:
     get:
       description: Search priced flight schedules for a route, departure date (and

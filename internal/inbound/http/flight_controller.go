@@ -92,6 +92,57 @@ func (c *FlightController) Search(ctx *fiber.Ctx) error {
 	return response.DataPaging(ctx, http.StatusOK, res, paging)
 }
 
+// GetFare godoc
+//
+//	@Summary		Get fare detail
+//	@Description	Get the price breakdown for one flight schedule: base fare, taxes, fees and total per passenger, scaled by the passenger count. Also returns baggage allowance, refundable flag and mock seats left.
+//	@Tags			flights
+//	@Produce		json
+//	@Param			schedule_id	path		int		true	"Flight schedule ID"
+//	@Param			date		query		string	false	"Departure date (YYYY-MM-DD, alias departure_date)"
+//	@Param			passengers	query		int		false	"Passenger count (1-9, default 1)"
+//	@Param			cabin_class	query		string	false	"Cabin class (ECONOMY, BUSINESS, ...; default ECONOMY)"
+//	@Success		200			{object}	response.WebResponse[dto.FlightFareResponse]
+//	@Failure		400			{object}	response.WebResponse[any]
+//	@Failure		404			{object}	response.WebResponse[any]
+//	@Router			/api/flights/{schedule_id}/fare [get]
+func (c *FlightController) GetFare(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	scheduleID, err := strconv.ParseInt(ctx.Params("schedule_id"), 10, 64)
+	if err != nil || scheduleID < 1 {
+		if err == nil {
+			err = fiber.ErrBadRequest
+		}
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*FlightController).GetFare")
+	}
+
+	req := dto.FlightFareRequest{
+		ScheduleID:    scheduleID,
+		Date:          ctx.Query("date"),
+		DepartureDate: ctx.Query("departure_date"),
+		CabinClass:    ctx.Query("cabin_class"),
+	}
+
+	passengers, err := parseOptionalInt(ctx, "passengers")
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*FlightController).GetFare")
+	}
+	req.Passengers = passengers
+
+	res, err := c.Usecase.GetFare(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*FlightController).GetFare")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}
+
 func parseOptionalInt(ctx *fiber.Ctx, name string) (int, error) {
 	raw := ctx.Query(name)
 	if raw == "" {

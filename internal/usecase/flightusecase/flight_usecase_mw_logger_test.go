@@ -30,3 +30,15 @@ func TestFlightUsecaseMwLogger_SearchFlights(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "CGK", res.Origin)
 }
+
+func TestFlightUsecaseMwLogger_GetFare(t *testing.T) {
+	logkit.SetLogger(logrus.New())
+	next := &mock.FlightUsecaseMock{}
+	u := &flightusecase.FlightUsecaseMwLogger{Next: next}
+	next.GetFareFunc = func(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error) {
+		return dto.FlightFareResponse{ScheduleID: req.ScheduleID}, nil
+	}
+	res, err := u.GetFare(context.Background(), dto.FlightFareRequest{ScheduleID: 7})
+	require.NoError(t, err)
+	require.Equal(t, int64(7), res.ScheduleID)
+}
