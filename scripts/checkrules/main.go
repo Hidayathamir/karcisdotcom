@@ -480,10 +480,7 @@ var routeFile *ast.File
 // idempotent and therefore intentionally skip the de-dup wrapper (e.g. an
 // Elasticsearch upsert that converges under repeated writes). Any new unwrapped
 // consumer fails the check until it is either wrapped or added here.
-var idempotencyAllowlist = map[string]bool{
-	"ImageUploadedSyncSearch":      true,
-	"ImageUploadedSyncSearchRetry": true,
-}
+var idempotencyAllowlist = map[string]bool{}
 
 // consumeEventFns are the loop functions whose handler argument must be wrapped.
 var consumeEventFns = map[string]bool{
@@ -745,8 +742,7 @@ var errorWrappingRoots = []string{
 	"internal/outbound/repository",
 	"internal/outbound/cache",
 	"internal/outbound/messaging",
-	"internal/outbound/search",
-	"internal/outbound/storage",
+	"internal/outbound/email",
 	"internal/usecase",
 	"internal/inbound",
 }

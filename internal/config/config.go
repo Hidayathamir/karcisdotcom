@@ -153,22 +153,6 @@ func (c *Config) SetAuthJWTExpireSeconds(value int) {
 	c.Set(AuthJWTExpireSeconds, value)
 }
 
-func (c *Config) GetAWSRegion() string {
-	return c.GetString(AWSRegion)
-}
-
-func (c *Config) GetAWSBaseEndpoint() string {
-	return c.GetString(AWSBaseEndpoint)
-}
-
-func (c *Config) GetImageMaxUploadBytes() int64 {
-	return c.GetInt64(ImageMaxUploadBytes)
-}
-
-func (c *Config) SetImageMaxUploadBytes(value int64) {
-	c.Set(ImageMaxUploadBytes, value)
-}
-
 func (c *Config) GetDatabaseMigrations() string {
 	return c.GetString(DatabaseMigrations)
 }
@@ -215,10 +199,6 @@ func (c *Config) GetDatabasePoolMax() int {
 
 func (c *Config) GetDatabasePoolLifetime() int {
 	return c.GetInt(DatabasePoolLifetime)
-}
-
-func (c *Config) GetElasticsearchAddress() string {
-	return c.GetString(ElasticsearchAddress)
 }
 
 func (c *Config) GetEmailSMTPHost() string {

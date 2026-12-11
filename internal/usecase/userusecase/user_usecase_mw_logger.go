@@ -21,19 +21,25 @@ func NewUserUsecaseMwLogger(next UserUsecase) *UserUsecaseMwLogger {
 	}
 }
 
-func (u *UserUsecaseMwLogger) Follow(ctx context.Context, req dto.FollowUserRequest) error {
+func (u *UserUsecaseMwLogger) Verify(ctx context.Context, req dto.VerifyUserRequest) (dto.UserAuth, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
-	err := u.Next.Follow(ctx, req)
+	res, err := u.Next.Verify(ctx, req)
 	telemetry.RecordError(span, err)
 
+	// The bearer token authorises every request until it expires, so it is
+	// blanked instead of being shipped to the log sinks.
+	reqForLog := req
+	reqForLog.Token = ""
+
 	fields := logrus.Fields{
-		"req": req,
+		"req": reqForLog,
+		"res": res,
 	}
 	logkit.LogMw(ctx, fields, err)
 
-	return err
+	return res, err
 }
 
 func (u *UserUsecaseMwLogger) Create(ctx context.Context, req dto.RegisterUserRequest) (dto.UserResponse, error) {
@@ -91,85 +97,6 @@ func (u *UserUsecaseMwLogger) SendEmailVerification(ctx context.Context, req dto
 	return err
 }
 
-func (u *UserUsecaseMwLogger) Current(ctx context.Context, req dto.GetUserRequest) (dto.UserResponse, error) {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	res, err := u.Next.Current(ctx, req)
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"req": req,
-		"res": res,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return res, err
-}
-
-func (u *UserUsecaseMwLogger) GetProfile(ctx context.Context, req dto.GetProfileRequest) (dto.ProfileResponse, error) {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	res, err := u.Next.GetProfile(ctx, req)
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"req": req,
-		"res": res,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return res, err
-}
-
-func (u *UserUsecaseMwLogger) GetFollowers(ctx context.Context, req dto.FollowersRequest) (dto.FollowersResponse, error) {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	res, err := u.Next.GetFollowers(ctx, req)
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"req": req,
-		"res": res,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return res, err
-}
-
-func (u *UserUsecaseMwLogger) GetFollowings(ctx context.Context, req dto.FollowingsRequest) (dto.FollowingsResponse, error) {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	res, err := u.Next.GetFollowings(ctx, req)
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"req": req,
-		"res": res,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return res, err
-}
-
-func (u *UserUsecaseMwLogger) Unfollow(ctx context.Context, req dto.UnfollowUserRequest) error {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	err := u.Next.Unfollow(ctx, req)
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"req": req,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return err
-}
-
 func (u *UserUsecaseMwLogger) Login(ctx context.Context, req dto.LoginUserRequest) (dto.UserLoginResponse, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
@@ -187,6 +114,38 @@ func (u *UserUsecaseMwLogger) Login(ctx context.Context, req dto.LoginUserReques
 	fields := logrus.Fields{
 		"req": reqForLog,
 		"res": resForLog,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
+func (u *UserUsecaseMwLogger) Current(ctx context.Context, req dto.GetUserRequest) (dto.UserResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.Current(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
+func (u *UserUsecaseMwLogger) GetProfile(ctx context.Context, req dto.GetProfileRequest) (dto.UserResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.GetProfile(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
 	}
 	logkit.LogMw(ctx, fields, err)
 
@@ -212,55 +171,4 @@ func (u *UserUsecaseMwLogger) Update(ctx context.Context, req dto.UpdateUserRequ
 	logkit.LogMw(ctx, fields, err)
 
 	return res, err
-}
-
-func (u *UserUsecaseMwLogger) Verify(ctx context.Context, req dto.VerifyUserRequest) (dto.UserAuth, error) {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	res, err := u.Next.Verify(ctx, req)
-	telemetry.RecordError(span, err)
-
-	// The bearer token authorises every request until it expires, so it is
-	// blanked instead of being shipped to the log sinks.
-	reqForLog := req
-	reqForLog.Token = ""
-
-	fields := logrus.Fields{
-		"req": reqForLog,
-		"res": res,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return res, err
-}
-
-func (u *UserUsecaseMwLogger) NotifyUserBeingFollowed(ctx context.Context, req dto.NotifyUserBeingFollowedRequest) error {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	err := u.Next.NotifyUserBeingFollowed(ctx, req)
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"req": req,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return err
-}
-
-func (u *UserUsecaseMwLogger) BatchUpdateUserFollowStats(ctx context.Context, req dto.BatchUpdateUserFollowStatsRequest) error {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	err := u.Next.BatchUpdateUserFollowStats(ctx, req)
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"req": req,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return err
 }

@@ -12,8 +12,7 @@ import (
 )
 
 // Per-layer retry tuning. DB and cache are local and fast to retry; messaging
-// (Kafka) and search (Elasticsearch) sit behind a broker and need more backoff;
-// storage (S3) round-trips are slow, so retry less aggressively.
+// (Kafka) sits behind a broker and needs more backoff.
 var (
 	dbRetryOption = []retry.Option{
 		retry.Attempts(3),
@@ -29,20 +28,6 @@ var (
 		retry.Attempts(5),
 		retry.Delay(1 * time.Second),
 		retry.MaxDelay(10 * time.Second),
-		retry.DelayType(retry.BackOffDelay),
-		retry.RetryIf(retryIf),
-	}
-	searchRetryOption = []retry.Option{
-		retry.Attempts(4),
-		retry.Delay(500 * time.Millisecond),
-		retry.MaxDelay(5 * time.Second),
-		retry.DelayType(retry.BackOffDelay),
-		retry.RetryIf(retryIf),
-	}
-	storageRetryOption = []retry.Option{
-		retry.Attempts(3),
-		retry.Delay(1 * time.Second),
-		retry.MaxDelay(5 * time.Second),
 		retry.DelayType(retry.BackOffDelay),
 		retry.RetryIf(retryIf),
 	}
@@ -82,26 +67,6 @@ func MessagingRetry(ctx context.Context, operation func() error) error {
 
 func MessagingRetryWithData[T any](ctx context.Context, operation func() (T, error)) (T, error) {
 	return retry.NewWithData[T](withContext(ctx, messagingRetryOption, "MessagingRetryWithData")...).
-		Do(func() (T, error) { return operation() })
-}
-
-func SearchRetry(ctx context.Context, operation func() error) error {
-	return retry.New(withContext(ctx, searchRetryOption, "SearchRetry")...).
-		Do(func() error { return operation() })
-}
-
-func SearchRetryWithData[T any](ctx context.Context, operation func() (T, error)) (T, error) {
-	return retry.NewWithData[T](withContext(ctx, searchRetryOption, "SearchRetryWithData")...).
-		Do(func() (T, error) { return operation() })
-}
-
-func StorageRetry(ctx context.Context, operation func() error) error {
-	return retry.New(withContext(ctx, storageRetryOption, "StorageRetry")...).
-		Do(func() error { return operation() })
-}
-
-func StorageRetryWithData[T any](ctx context.Context, operation func() (T, error)) (T, error) {
-	return retry.NewWithData[T](withContext(ctx, storageRetryOption, "StorageRetryWithData")...).
 		Do(func() (T, error) { return operation() })
 }
 

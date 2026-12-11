@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
@@ -18,12 +17,9 @@ import (
 type UserRepository interface {
 	Create(ctx context.Context, db *gorm.DB, user *entity.User) error
 	Update(ctx context.Context, db *gorm.DB, user *entity.User) error
-	CountByUsername(ctx context.Context, db *gorm.DB, username string) (int64, error)
 	FindByID(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error
 	FindByUsername(ctx context.Context, db *gorm.DB, user *entity.User, username string) error
 	FindByVerificationToken(ctx context.Context, db *gorm.DB, user *entity.User, token string) error
-	FindByIDs(ctx context.Context, db *gorm.DB, userList *entity.UserList, ids []int64) error
-	FindByUsernames(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error
 }
 
 var _ UserRepository = &UserRepositoryImpl{}
@@ -57,23 +53,6 @@ func (r *UserRepositoryImpl) Update(ctx context.Context, db *gorm.DB, user *enti
 	return nil
 }
 
-func (r *UserRepositoryImpl) Delete(ctx context.Context, db *gorm.DB, user *entity.User) error {
-	err := db.WithContext(ctx).Delete(user).Error
-	if err != nil {
-		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).Delete")
-	}
-	return nil
-}
-
-func (r *UserRepositoryImpl) CountByUsername(ctx context.Context, db *gorm.DB, username string) (int64, error) {
-	var total int64
-	err := db.WithContext(ctx).Model(&entity.User{}).Where(column.Username.Eq(username)).Count(&total).Error
-	if err != nil {
-		return 0, errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).CountByUsername")
-	}
-	return total, nil
-}
-
 func (r *UserRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
 	err := db.WithContext(ctx).Where(column.ID.Eq(id)).Take(user).Error
 	if err != nil {
@@ -97,35 +76,6 @@ func (r *UserRepositoryImpl) FindByVerificationToken(ctx context.Context, db *go
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusNotFound)
 		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByVerificationToken")
-	}
-	return nil
-}
-
-func (r *UserRepositoryImpl) FindByIDs(ctx context.Context, db *gorm.DB, userList *entity.UserList, ids []int64) error {
-	whereIn, argsIn := column.ID.In(ids)
-	err := db.WithContext(ctx).Where(whereIn, argsIn).Find(userList).Error
-	if err != nil {
-		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByIDs")
-	}
-	return nil
-}
-
-// FindByUsernames matches case-insensitively so an @Alice handle resolves to
-// the row stored as "alice".
-func (r *UserRepositoryImpl) FindByUsernames(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error {
-	if len(usernames) == 0 {
-		return nil
-	}
-
-	lowered := make([]string, 0, len(usernames))
-	for _, username := range usernames {
-		lowered = append(lowered, strings.ToLower(username))
-	}
-
-	whereIn := "LOWER(" + column.Username.Str() + ") IN ?"
-	err := db.WithContext(ctx).Where(whereIn, lowered).Find(userList).Error
-	if err != nil {
-		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByUsernames")
 	}
 	return nil
 }

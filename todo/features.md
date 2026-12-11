@@ -34,7 +34,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
 
 ## Features (dependency order)
 
-- [ ] **F1 — Delete demo domain**
+- [x] **F1 — Delete demo domain**
   - Remove story, image, comment, chat, repost, follow, like, hashtag,
     saved-post, and notification demo code: entities, DTOs, usecases,
     outbound layers, controllers, routes, seeds, and e2e tests.

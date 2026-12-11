@@ -14,8 +14,6 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/converter"
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
-	"github.com/Hidayathamir/karcisdotcom/internal/outbound/repository"
-	"github.com/Hidayathamir/karcisdotcom/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"github.com/Hidayathamir/karcisdotcom/pkg/logkit"
 	"github.com/Hidayathamir/karcisdotcom/pkg/validatorkit"
@@ -23,77 +21,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
-
-func (u *UserUsecaseImpl) BatchUpdateUserFollowStats(ctx context.Context, req dto.BatchUpdateUserFollowStatsRequest) error {
-	err := validatorkit.Validate.Struct(&req)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).BatchUpdateUserFollowStats")
-	}
-
-	for _, v := range req.UserIncreaseFollowerFollowingCountList {
-		err = u.reconcileFollowStats(ctx, v)
-		if err != nil {
-			logkit.Logger.WithContext(ctx).WithError(err).WithField("v", v).Warn()
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).BatchUpdateUserFollowStats")
-		}
-	}
-
-	return nil
-}
-
-// reconcileFollowStats sets user_stats to the number of active follow rows
-// instead of applying the event's delta verbatim: a duplicated, replayed or
-// lost event then cannot drift the counters away from the follows table.
-func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIncreaseFollowerFollowingCount) error {
-	if !v.HasFollowerCount() && !v.HasFollowingCount() {
-		logkit.Logger.WithContext(ctx).WithField("v", v).Warn("no follower count or following count to reconcile")
-		return nil
-	}
-
-	userStat := entity.UserStat{}
-	err := u.UserStatRepository.FindByUserID(ctx, u.DB, &userStat, v.UserID)
-	if err != nil {
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-	}
-
-	var followerDelta, followingDelta int
-
-	if v.HasFollowerCount() {
-		followerList := entity.FollowList{}
-		// A negative limit means no limit; the row count itself is the truth.
-		err = u.FollowRepository.FindFollowersByFollowingID(ctx, u.DB, &followerList, v.UserID, time.Time{}, 0, -1)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-		}
-		followerDelta = len(followerList) - userStat.FollowerCount
-	}
-
-	if v.HasFollowingCount() {
-		followingList := entity.FollowList{}
-		err = u.FollowRepository.FindFollowingsByFollowerID(ctx, u.DB, &followingList, v.UserID, time.Time{}, 0, -1)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-		}
-		followingDelta = len(followingList) - userStat.FollowingCount
-	}
-
-	switch {
-	case followerDelta != 0 && followingDelta != 0:
-		err = u.UserStatRepository.IncrementFollowerCountAndFollowingCountByID(ctx, u.DB, v.UserID, followerDelta, followingDelta)
-	case followerDelta != 0:
-		err = u.UserStatRepository.IncrementFollowerCountByID(ctx, u.DB, v.UserID, followerDelta)
-	case followingDelta != 0:
-		err = u.UserStatRepository.IncrementFollowingCountByID(ctx, u.DB, v.UserID, followingDelta)
-	default:
-		return nil
-	}
-	if err != nil {
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-	}
-
-	return nil
-}
 
 const verificationTokenTTL = 24 * time.Hour
 
@@ -211,222 +138,22 @@ func (u *UserUsecaseImpl) Current(ctx context.Context, req dto.GetUserRequest) (
 	return res, nil
 }
 
-func (u *UserUsecaseImpl) Follow(ctx context.Context, req dto.FollowUserRequest) error {
+// GetProfile serves the public profile columns (avatar/bio included, email excluded).
+func (u *UserUsecaseImpl) GetProfile(ctx context.Context, req dto.GetProfileRequest) (dto.UserResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Follow")
-	}
-
-	userAuth := ctxuserauth.Get(ctx)
-
-	// FollowUserRequest carries no validate tags, so the guard against a zero or
-	// negative target has to be explicit or it reaches the foreign key as a 500.
-	if req.FollowingID <= 0 {
-		err := errors.New("following id is required")
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Follow")
-	}
-	if req.FollowingID == userAuth.ID {
-		err := errors.New("cannot follow yourself")
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Follow")
-	}
-
-	// Load the target so an unknown user is a 404 instead of an unmasked 500
-	// raised by the foreign key.
-	followingUser := entity.User{}
-	err = u.UserRepository.FindByID(ctx, u.DB, &followingUser, req.FollowingID)
-	if err != nil {
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Follow")
-	}
-
-	follow := entity.Follow{}
-	converter.DtoFollowUserRequestToEntityFollow(ctx, req, &follow)
-
-	event := dto.UserFollowedEvent{}
-	converter.EntityFollowToDtoUserFollowedEvent(follow, &event)
-
-	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.FollowRepository.Create(ctx, tx, &follow)
-		if errors.Is(err, repository.ErrAlreadyExists) {
-			// Already following: nothing was inserted, so publishing the counter
-			// event would inflate the stats a second time for one edge.
-			return nil
-		}
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Follow")
-		}
-
-		err = u.UserProducer.SendUserFollowed(ctx, tx, &event)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Follow")
-		}
-
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (u *UserUsecaseImpl) GetFollowers(ctx context.Context, req dto.FollowersRequest) (dto.FollowersResponse, error) {
-	cursor, hasCursor, err := req.Page.DecodeCursor()
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		return dto.FollowersResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetFollowers")
-	}
-
-	var cursorCreatedAt time.Time
-	var cursorID int64
-	if hasCursor {
-		cursorCreatedAt = cursor.CreatedAt
-		cursorID = cursor.ID
-	}
-
-	limit := req.Page.NormalizedLimit()
-
-	// fetch one extra row to know whether a further page exists.
-	followList := entity.FollowList{}
-	err = u.FollowRepository.FindFollowersByFollowingID(ctx, u.DB, &followList, req.UserID, cursorCreatedAt, cursorID, limit+1)
-	if err != nil {
-		return dto.FollowersResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetFollowers")
-	}
-
-	hasMore := len(followList) > limit
-	if hasMore {
-		followList = followList[:limit]
-	}
-
-	var lastCreatedAt time.Time
-	var lastID int64
-	if len(followList) > 0 {
-		last := followList[len(followList)-1]
-		lastCreatedAt = last.CreatedAt
-		lastID = last.ID
-	}
-
-	followerIDs := make([]int64, 0, len(followList))
-	for _, follow := range followList {
-		followerIDs = append(followerIDs, follow.FollowerID)
-	}
-
-	userList := entity.UserList{}
-	if len(followerIDs) > 0 {
-		err = u.UserRepository.FindByIDs(ctx, u.DB, &userList, followerIDs)
-		if err != nil {
-			return dto.FollowersResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetFollowers")
-		}
-	}
-
-	// FindByIDs does not preserve input order; reorder to match the follow page.
-	userByID := make(map[int64]entity.User, len(userList))
-	for _, user := range userList {
-		userByID[user.ID] = user
-	}
-	ordered := entity.UserList{}
-	for _, id := range followerIDs {
-		if user, ok := userByID[id]; ok {
-			ordered = append(ordered, user)
-		}
-	}
-
-	res := dto.PublicUserResponseList{}
-	converter.EntityUserListToDtoPublicUserResponseList(ordered, &res)
-
-	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
-}
-
-func (u *UserUsecaseImpl) GetFollowings(ctx context.Context, req dto.FollowingsRequest) (dto.FollowingsResponse, error) {
-	cursor, hasCursor, err := req.Page.DecodeCursor()
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		return dto.FollowingsResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetFollowings")
-	}
-
-	var cursorCreatedAt time.Time
-	var cursorID int64
-	if hasCursor {
-		cursorCreatedAt = cursor.CreatedAt
-		cursorID = cursor.ID
-	}
-
-	limit := req.Page.NormalizedLimit()
-
-	// fetch one extra row to know whether a further page exists.
-	followList := entity.FollowList{}
-	err = u.FollowRepository.FindFollowingsByFollowerID(ctx, u.DB, &followList, req.UserID, cursorCreatedAt, cursorID, limit+1)
-	if err != nil {
-		return dto.FollowingsResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetFollowings")
-	}
-
-	hasMore := len(followList) > limit
-	if hasMore {
-		followList = followList[:limit]
-	}
-
-	var lastCreatedAt time.Time
-	var lastID int64
-	if len(followList) > 0 {
-		last := followList[len(followList)-1]
-		lastCreatedAt = last.CreatedAt
-		lastID = last.ID
-	}
-
-	followingIDs := make([]int64, 0, len(followList))
-	for _, follow := range followList {
-		followingIDs = append(followingIDs, follow.FollowingID)
-	}
-
-	userList := entity.UserList{}
-	if len(followingIDs) > 0 {
-		err = u.UserRepository.FindByIDs(ctx, u.DB, &userList, followingIDs)
-		if err != nil {
-			return dto.FollowingsResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetFollowings")
-		}
-	}
-
-	// FindByIDs does not preserve input order; reorder to match the follow page.
-	userByID := make(map[int64]entity.User, len(userList))
-	for _, user := range userList {
-		userByID[user.ID] = user
-	}
-	ordered := entity.UserList{}
-	for _, id := range followingIDs {
-		if user, ok := userByID[id]; ok {
-			ordered = append(ordered, user)
-		}
-	}
-
-	res := dto.PublicUserResponseList{}
-	converter.EntityUserListToDtoPublicUserResponseList(ordered, &res)
-
-	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
-}
-
-func (u *UserUsecaseImpl) GetProfile(ctx context.Context, req dto.GetProfileRequest) (dto.ProfileResponse, error) {
-	err := validatorkit.Validate.Struct(&req)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		return dto.ProfileResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetProfile")
+		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetProfile")
 	}
 
 	user := entity.User{}
 	err = u.UserRepository.FindByID(ctx, u.DB, &user, req.ID)
 	if err != nil {
-		return dto.ProfileResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetProfile")
+		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetProfile")
 	}
 
-	userStat := entity.UserStat{}
-	err = u.UserStatRepository.FindByUserID(ctx, u.DB, &userStat, req.ID)
-	if err != nil {
-		return dto.ProfileResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetProfile")
-	}
-
-	res := dto.ProfileResponse{}
-	converter.EntityUserAndUserStatToDtoProfileResponse(user, userStat, &res)
+	res := dto.UserResponse{}
+	converter.EntityUserToDtoUserResponse(user, &res)
 
 	return res, nil
 }
@@ -573,24 +300,6 @@ func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (
 	return res, nil
 }
 
-func (u *UserUsecaseImpl) NotifyUserBeingFollowed(ctx context.Context, req dto.NotifyUserBeingFollowedRequest) error {
-	err := validatorkit.Validate.Struct(&req)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).NotifyUserBeingFollowed")
-	}
-	notifReq := dto.NotifyRequest{
-		UserID:  req.FollowingID,
-		ActorID: req.FollowerID,
-		Type:    entity.NotificationTypeFollow,
-	}
-	err = u.NotifUsecase.Notify(ctx, notifReq)
-	if err != nil {
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).NotifyUserBeingFollowed")
-	}
-	return nil
-}
-
 // SendEmailVerification is the Kafka consumer entry point for the
 // email.verification topic. It maps the event to a sender request; the actual
 // provider call lives behind the outbound email.Sender interface.
@@ -612,50 +321,6 @@ func (u *UserUsecaseImpl) SendEmailVerification(ctx context.Context, req dto.Ema
 	return nil
 }
 
-func (u *UserUsecaseImpl) Unfollow(ctx context.Context, req dto.UnfollowUserRequest) error {
-	err := validatorkit.Validate.Struct(&req)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Unfollow")
-	}
-
-	userAuth := ctxuserauth.Get(ctx)
-
-	event := dto.UserFollowedEvent{
-		FollowerID:  userAuth.ID,
-		FollowingID: req.FollowingID,
-	}
-
-	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		deleted, err := u.FollowRepository.DeleteByFollowerIDAndFollowingID(ctx, tx, userAuth.ID, req.FollowingID)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Unfollow")
-		}
-		if deleted == 0 {
-			err := errors.New("follow not found")
-			err = errkit.SetCode(err, http.StatusNotFound)
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Unfollow")
-		}
-
-		// One decrement per row actually removed: rows left over from before the
-		// active-edge unique index can be more than one, and a single decrement
-		// would leave the stats permanently inflated.
-		event.Count = -int(deleted)
-
-		err = u.UserProducer.SendUserFollowed(ctx, tx, &event)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Unfollow")
-		}
-
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
 func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest) (dto.UserResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
@@ -664,7 +329,7 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 	}
 
 	// An empty string clears the photo; a non-empty one must be an absolute
-	// http(s) URL, which is what the presigned upload flow hands back.
+	// http(s) URL,
 	if req.AvatarURL != nil && *req.AvatarURL != "" {
 		parsed, parseErr := url.Parse(*req.AvatarURL)
 		if parseErr != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {

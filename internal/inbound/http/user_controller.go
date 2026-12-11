@@ -140,12 +140,12 @@ func (c *UserController) Current(ctx *fiber.Ctx) error {
 // GetProfile godoc
 //
 //	@Summary		Get user profile
-//	@Description	Get a user's public profile with follower/following counts
+//	@Description	Get a user's public profile
 //	@Tags			users
 //	@Produce		json
 //	@Param			id	path	int	true	"User ID"
 //	@Security		SimpleApiKeyAuth
-//	@Success		200	{object}	response.WebResponse[dto.ProfileResponse]
+//	@Success		200	{object}	response.WebResponse[dto.UserResponse]
 //	@Router			/api/users/{id} [get]
 func (c *UserController) GetProfile(ctx *fiber.Ctx) error {
 	span := telemetry.StartController(ctx)
@@ -169,132 +169,6 @@ func (c *UserController) GetProfile(ctx *fiber.Ctx) error {
 	}
 
 	return response.Data(ctx, http.StatusOK, res)
-}
-
-// GetFollowers godoc
-//
-//	@Summary		Get user followers
-//	@Description	Get the list of users following the given user (cursor paginated)
-//	@Tags			users
-//	@Produce		json
-//	@Param			id		path	int		true	"User ID"
-//	@Param			limit	query	int		false	"Page size (default 20, max 100)"
-//	@Param			cursor	query	string	false	"Opaque cursor from the previous page; empty for the first page"
-//	@Security		SimpleApiKeyAuth
-//	@Success		200	{object}	response.WebResponse[dto.FollowersResponse]
-//	@Router			/api/users/{id}/followers [get]
-func (c *UserController) GetFollowers(ctx *fiber.Ctx) error {
-	span := telemetry.StartController(ctx)
-	defer span.End()
-
-	userID, err := strconv.ParseInt(ctx.Params("id"), 10, 64)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-		return errkit.AddFuncName(err, "http.(*UserController).GetFollowers")
-	}
-
-	req := dto.FollowersRequest{
-		UserID: userID,
-	}
-	if limitStr := ctx.Query("limit"); limitStr != "" {
-		limit, err := strconv.Atoi(limitStr)
-		if err != nil {
-			err = errkit.SetCode(err, http.StatusBadRequest)
-			logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-			return errkit.AddFuncName(err, "http.(*UserController).GetFollowers")
-		}
-		req.Page.Limit = limit
-	}
-	req.Page.Cursor = ctx.Query("cursor")
-
-	res, err := c.Usecase.GetFollowers(ctx.UserContext(), req)
-	if err != nil {
-		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-		return errkit.AddFuncName(err, "http.(*UserController).GetFollowers")
-	}
-
-	return response.Data(ctx, http.StatusOK, res)
-}
-
-// GetFollowings godoc
-//
-//	@Summary		Get user followings
-//	@Description	Get the list of users the given user follows (cursor paginated)
-//	@Tags			users
-//	@Produce		json
-//	@Param			id		path	int		true	"User ID"
-//	@Param			limit	query	int		false	"Page size (default 20, max 100)"
-//	@Param			cursor	query	string	false	"Opaque cursor from the previous page; empty for the first page"
-//	@Security		SimpleApiKeyAuth
-//	@Success		200	{object}	response.WebResponse[dto.FollowingsResponse]
-//	@Router			/api/users/{id}/following [get]
-func (c *UserController) GetFollowings(ctx *fiber.Ctx) error {
-	span := telemetry.StartController(ctx)
-	defer span.End()
-
-	userID, err := strconv.ParseInt(ctx.Params("id"), 10, 64)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-		return errkit.AddFuncName(err, "http.(*UserController).GetFollowings")
-	}
-
-	req := dto.FollowingsRequest{
-		UserID: userID,
-	}
-	if limitStr := ctx.Query("limit"); limitStr != "" {
-		limit, err := strconv.Atoi(limitStr)
-		if err != nil {
-			err = errkit.SetCode(err, http.StatusBadRequest)
-			logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-			return errkit.AddFuncName(err, "http.(*UserController).GetFollowings")
-		}
-		req.Page.Limit = limit
-	}
-	req.Page.Cursor = ctx.Query("cursor")
-
-	res, err := c.Usecase.GetFollowings(ctx.UserContext(), req)
-	if err != nil {
-		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-		return errkit.AddFuncName(err, "http.(*UserController).GetFollowings")
-	}
-
-	return response.Data(ctx, http.StatusOK, res)
-}
-
-// Unfollow godoc
-//
-//	@Summary		Unfollow user
-//	@Description	Unfollow a user the current user follows
-//	@Tags			users
-//	@Produce		json
-//	@Param			id	path	int	true	"User ID to unfollow"
-//	@Security		SimpleApiKeyAuth
-//	@Success		200	{object}	response.WebResponse[string]
-//	@Router			/api/users/{id}/follow [delete]
-func (c *UserController) Unfollow(ctx *fiber.Ctx) error {
-	span := telemetry.StartController(ctx)
-	defer span.End()
-
-	followingID, err := strconv.ParseInt(ctx.Params("id"), 10, 64)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-		return errkit.AddFuncName(err, "http.(*UserController).Unfollow")
-	}
-
-	req := dto.UnfollowUserRequest{
-		FollowingID: followingID,
-	}
-
-	err = c.Usecase.Unfollow(ctx.UserContext(), req)
-	if err != nil {
-		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-		return errkit.AddFuncName(err, "http.(*UserController).Unfollow")
-	}
-
-	return response.Data(ctx, http.StatusOK, "ok")
 }
 
 // Update godoc
@@ -328,34 +202,4 @@ func (c *UserController) Update(ctx *fiber.Ctx) error {
 	}
 
 	return response.Data(ctx, http.StatusOK, res)
-}
-
-// Follow godoc
-//
-//	@Summary		Follow user
-//	@Description	Follow a user
-//	@Tags			users
-//	@Security		SimpleApiKeyAuth
-//	@Param			request	body		dto.FollowUserRequest	true	"Follow User Request"
-//	@Success		200		{object}	response.WebResponse[string]
-//	@Router			/api/users/_follow [post]
-func (c *UserController) Follow(ctx *fiber.Ctx) error {
-	span := telemetry.StartController(ctx)
-	defer span.End()
-
-	req := dto.FollowUserRequest{}
-	err := ctx.BodyParser(&req)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
-		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-		return errkit.AddFuncName(err, "http.(*UserController).Follow")
-	}
-
-	err = c.Usecase.Follow(ctx.UserContext(), req)
-	if err != nil {
-		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
-		return errkit.AddFuncName(err, "http.(*UserController).Follow")
-	}
-
-	return response.Data(ctx, http.StatusOK, "ok")
 }

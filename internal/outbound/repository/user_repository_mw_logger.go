@@ -23,30 +23,29 @@ func NewUserRepositoryMwLogger(next UserRepository) *UserRepositoryMwLogger {
 	}
 }
 
-func (r *UserRepositoryMwLogger) CountByUsername(ctx context.Context, db *gorm.DB, username string) (int64, error) {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	total, err := retrykit.DBRetryWithData(ctx, func() (int64, error) {
-		return r.Next.CountByUsername(ctx, db, username)
-	})
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"username": username,
-		"total":    total,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return total, err
-}
-
 func (r *UserRepositoryMwLogger) Create(ctx context.Context, db *gorm.DB, user *entity.User) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.DBRetry(ctx, func() error {
 		return r.Next.Create(ctx, db, user)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"user": userForLog(user),
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *UserRepositoryMwLogger) Update(ctx context.Context, db *gorm.DB, user *entity.User) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.Update(ctx, db, user)
 	})
 	telemetry.RecordError(span, err)
 
@@ -105,59 +104,6 @@ func (r *UserRepositoryMwLogger) FindByVerificationToken(ctx context.Context, db
 
 	fields := logrus.Fields{
 		"user": userForLog(user),
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return err
-}
-
-func (r *UserRepositoryMwLogger) Update(ctx context.Context, db *gorm.DB, user *entity.User) error {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	err := retrykit.DBRetry(ctx, func() error {
-		return r.Next.Update(ctx, db, user)
-	})
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"user": userForLog(user),
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return err
-}
-
-func (r *UserRepositoryMwLogger) FindByIDs(ctx context.Context, db *gorm.DB, userList *entity.UserList, ids []int64) error {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	err := retrykit.DBRetry(ctx, func() error {
-		return r.Next.FindByIDs(ctx, db, userList, ids)
-	})
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"ids":      ids,
-		"userList": userList,
-	}
-	logkit.LogMw(ctx, fields, err)
-
-	return err
-}
-
-func (r *UserRepositoryMwLogger) FindByUsernames(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error {
-	ctx, span := telemetry.Start(ctx)
-	defer span.End()
-
-	err := retrykit.DBRetry(ctx, func() error {
-		return r.Next.FindByUsernames(ctx, db, userList, usernames)
-	})
-	telemetry.RecordError(span, err)
-
-	fields := logrus.Fields{
-		"usernames": usernames,
-		"userList":  userList,
 	}
 	logkit.LogMw(ctx, fields, err)
 

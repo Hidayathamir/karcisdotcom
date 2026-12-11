@@ -10,10 +10,6 @@
       "expire_seconds": 3600
     }
   },
-  "aws": {
-    "region": "us-east-1",
-    "base_endpoint": "http://localhost:9100"
-  },
   "database": {
     "migrations": "db/migrations",
     "seeds": "db/seeds",
@@ -28,9 +24,6 @@
       "lifetime": 300
     }
   },
-  "elasticsearch": {
-    "address": "http://localhost:9200"
-  },
   "email": {
     "smtp": {
       "host": "localhost",
@@ -38,9 +31,6 @@
     },
     "from": "no-reply@karcisdotcom.local",
     "verification_url": "http://localhost:3000/api/users/_verify_email"
-  },
-  "image": {
-    "max_upload_bytes": 10485760
   },
   "kafka": {
     "bootstrap": {

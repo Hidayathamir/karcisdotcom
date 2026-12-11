@@ -47,21 +47,16 @@ func main() {
 	validatorkit.SetupValidator(cfg)
 
 	db := provider.NewDatabase(cfg)
-	awsS3Client := provider.NewAWSS3Client(cfg)
 	redisClient := provider.NewRedisClient(cfg)
-	elasticsearchClient := provider.NewElasticsearchClient(cfg)
 
 	repositories := dependency_injection.SetupRepositories(cfg)
 	messagings := dependency_injection.SetupMessagings(cfg, repositories)
 	caches := dependency_injection.SetupCaches(redisClient)
-	searches := dependency_injection.SetupSearches(elasticsearchClient)
-	storages := dependency_injection.SetupStorages(cfg, awsS3Client)
 	emails := dependency_injection.SetupEmails(cfg)
-	hubs := dependency_injection.SetupHubs()
 
-	usecases := dependency_injection.SetupUsecases(cfg, db, caches, messagings, repositories, searches, storages, emails)
+	usecases := dependency_injection.SetupUsecases(cfg, db, caches, messagings, repositories, emails)
 
-	controllers := dependency_injection.SetupControllers(cfg, redisClient, hubs, usecases)
+	controllers := dependency_injection.SetupControllers(cfg, usecases)
 	middlewares := dependency_injection.SetupMiddlewares(cfg, redisClient, usecases)
 
 	stopTraceProvider := telemetry.InitTraceProvider(cfg)
@@ -82,9 +77,6 @@ func runHTTPServer(cfg *config.Config, controllers *dependency_injection.Control
 	// Watch for termination signals so the server can exit gracefully.
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-
-	// Forward notifications published by the worker processes to the local sockets.
-	go controllers.NotificationSubscriber.Run(ctx)
 
 	go func() {
 		<-ctx.Done()          // Block until a termination signal arrives, then trigger a graceful shutdown.

@@ -10,9 +10,6 @@ const (
 	AuthJWTIssuer        = "auth.jwt.issuer"
 	AuthJWTExpireSeconds = "auth.jwt.expire_seconds"
 
-	AWSRegion       = "aws.region"
-	AWSBaseEndpoint = "aws.base_endpoint"
-
 	DatabaseMigrations   = "database.migrations"
 	DatabaseSeeds        = "database.seeds"
 	DatabaseUsername     = "database.username"
@@ -24,14 +21,10 @@ const (
 	DatabasePoolMax      = "database.pool.max"
 	DatabasePoolLifetime = "database.pool.lifetime"
 
-	ElasticsearchAddress = "elasticsearch.address"
-
 	EmailSMTPHost        = "email.smtp.host"
 	EmailSMTPPort        = "email.smtp.port"
 	EmailFrom            = "email.from"
 	EmailVerificationURL = "email.verification_url"
-
-	ImageMaxUploadBytes = "image.max_upload_bytes"
 
 	KafkaBootstrapServers   = "kafka.bootstrap.servers"
 	KafkaAutoOffsetReset    = "kafka.auto.offset.reset"
