@@ -174,6 +174,67 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/bookings/{code}/payment/mock": {
+            "post": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "Simulate payment for the caller's own booking. The result field (success default, or failed) is the mock gateway outcome; no real payment is processed. Success sets PAID, failure records FAILED and leaves the booking retryable until its hold expires. Passenger count must match the booking exactly. Repeat calls on a PAID booking are idempotent.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookings"
+                ],
+                "summary": "Mock-pay a booking",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking Code",
+                        "name": "code",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Mock Payment Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.MockPaymentRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_MockPaymentResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/api/flights/search": {
             "get": {
                 "description": "Search priced flight schedules for a route, departure date (and optional return date), passenger count and cabin class. Supports one-way and round-trip search, sort by price, duration or departure time, and pagination. Unknown routes return an empty list.",
@@ -899,6 +960,47 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.MockPaymentRequest": {
+            "type": "object",
+            "properties": {
+                "result": {
+                    "type": "string",
+                    "enum": [
+                        "SUCCESS",
+                        "FAILED"
+                    ]
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.MockPaymentResponse": {
+            "type": "object",
+            "properties": {
+                "amount_cents": {
+                    "type": "integer"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "hold_expires_at": {
+                    "type": "string"
+                },
+                "paid_at": {
+                    "type": "string"
+                },
+                "passenger_count": {
+                    "type": "integer"
+                },
+                "payment_amount_cents": {
+                    "type": "integer"
+                },
+                "payment_status": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_Hidayathamir_karcisdotcom_internal_dto.RegisterUserRequest": {
             "type": "object",
             "required": [
@@ -1119,6 +1221,23 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.ListBookingPassengersResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_MockPaymentResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.MockPaymentResponse"
                 },
                 "error_detail": {
                     "type": "string"

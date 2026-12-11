@@ -40,6 +40,22 @@ func (r *BookingRepositoryMwLogger) Create(ctx context.Context, db *gorm.DB, boo
 	return err
 }
 
+func (r *BookingRepositoryMwLogger) Update(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.Update(ctx, db, booking)
+	})
+	telemetry.RecordError(span, err)
+	fields := logrus.Fields{
+		"booking": booking,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
 func (r *BookingRepositoryMwLogger) FindByCodeAndUserID(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

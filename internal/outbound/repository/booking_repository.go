@@ -17,6 +17,7 @@ import (
 
 type BookingRepository interface {
 	Create(ctx context.Context, db *gorm.DB, booking *entity.Booking) error
+	Update(ctx context.Context, db *gorm.DB, booking *entity.Booking) error
 	FindByCode(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string) error
 	FindByCodeAndUserID(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error
 	FindByCodeAndUserIDForUpdate(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error
@@ -38,6 +39,14 @@ func (r *BookingRepositoryImpl) Create(ctx context.Context, db *gorm.DB, booking
 	err := db.WithContext(ctx).Create(booking).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*BookingRepositoryImpl).Create")
+	}
+	return nil
+}
+
+func (r *BookingRepositoryImpl) Update(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
+	err := db.WithContext(ctx).Save(booking).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*BookingRepositoryImpl).Update")
 	}
 	return nil
 }

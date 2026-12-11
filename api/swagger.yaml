@@ -280,6 +280,33 @@ definitions:
     - password
     - username
     type: object
+  github_com_Hidayathamir_karcisdotcom_internal_dto.MockPaymentRequest:
+    properties:
+      result:
+        enum:
+        - SUCCESS
+        - FAILED
+        type: string
+    type: object
+  github_com_Hidayathamir_karcisdotcom_internal_dto.MockPaymentResponse:
+    properties:
+      amount_cents:
+        type: integer
+      code:
+        type: string
+      hold_expires_at:
+        type: string
+      paid_at:
+        type: string
+      passenger_count:
+        type: integer
+      payment_amount_cents:
+        type: integer
+      payment_status:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_Hidayathamir_karcisdotcom_internal_dto.RegisterUserRequest:
     properties:
       email:
@@ -444,6 +471,17 @@ definitions:
       paging:
         $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata'
     type: object
+  ? github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_MockPaymentResponse
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.MockPaymentResponse'
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata'
+    type: object
   ? github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_UserLoginResponse
   : properties:
       data:
@@ -585,6 +623,49 @@ paths:
       security:
       - SimpleApiKeyAuth: []
       summary: Add passengers to a booking
+      tags:
+      - bookings
+  /api/bookings/{code}/payment/mock:
+    post:
+      description: Simulate payment for the caller's own booking. The result field
+        (success default, or failed) is the mock gateway outcome; no real payment
+        is processed. Success sets PAID, failure records FAILED and leaves the booking
+        retryable until its hold expires. Passenger count must match the booking exactly.
+        Repeat calls on a PAID booking are idempotent.
+      parameters:
+      - description: Booking Code
+        in: path
+        name: code
+        required: true
+        type: string
+      - description: Mock Payment Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.MockPaymentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_MockPaymentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any'
+      security:
+      - SimpleApiKeyAuth: []
+      summary: Mock-pay a booking
       tags:
       - bookings
   /api/flights/{schedule_id}/fare:

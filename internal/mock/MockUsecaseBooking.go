@@ -29,6 +29,9 @@ var _ bookingusecase.BookingUsecase = &BookingUsecaseMock{}
 //			ListPassengersFunc: func(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
 //				panic("mock out the ListPassengers method")
 //			},
+//			MockPaymentFunc: func(ctx context.Context, req dto.MockPaymentRequest) (dto.MockPaymentResponse, error) {
+//				panic("mock out the MockPayment method")
+//			},
 //		}
 //
 //		// use mockedBookingUsecase in code that requires bookingusecase.BookingUsecase
@@ -44,6 +47,9 @@ type BookingUsecaseMock struct {
 
 	// ListPassengersFunc mocks the ListPassengers method.
 	ListPassengersFunc func(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error)
+
+	// MockPaymentFunc mocks the MockPayment method.
+	MockPaymentFunc func(ctx context.Context, req dto.MockPaymentRequest) (dto.MockPaymentResponse, error)
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -70,10 +76,18 @@ type BookingUsecaseMock struct {
 			// Code is the code argument value.
 			Code string
 		}
+		// MockPayment holds details about calls to the MockPayment method.
+		MockPayment []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.MockPaymentRequest
+		}
 	}
 	lockAddPassengers  sync.RWMutex
 	lockCreate         sync.RWMutex
 	lockListPassengers sync.RWMutex
+	lockMockPayment    sync.RWMutex
 }
 
 // AddPassengers calls AddPassengersFunc.
@@ -185,5 +199,41 @@ func (mock *BookingUsecaseMock) ListPassengersCalls() []struct {
 	mock.lockListPassengers.RLock()
 	calls = mock.calls.ListPassengers
 	mock.lockListPassengers.RUnlock()
+	return calls
+}
+
+// MockPayment calls MockPaymentFunc.
+func (mock *BookingUsecaseMock) MockPayment(ctx context.Context, req dto.MockPaymentRequest) (dto.MockPaymentResponse, error) {
+	if mock.MockPaymentFunc == nil {
+		panic("BookingUsecaseMock.MockPaymentFunc: method is nil but BookingUsecase.MockPayment was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.MockPaymentRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockMockPayment.Lock()
+	mock.calls.MockPayment = append(mock.calls.MockPayment, callInfo)
+	mock.lockMockPayment.Unlock()
+	return mock.MockPaymentFunc(ctx, req)
+}
+
+// MockPaymentCalls gets all the calls that were made to MockPayment.
+// Check the length with:
+//
+//	len(mockedBookingUsecase.MockPaymentCalls())
+func (mock *BookingUsecaseMock) MockPaymentCalls() []struct {
+	Ctx context.Context
+	Req dto.MockPaymentRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.MockPaymentRequest
+	}
+	mock.lockMockPayment.RLock()
+	calls = mock.calls.MockPayment
+	mock.lockMockPayment.RUnlock()
 	return calls
 }

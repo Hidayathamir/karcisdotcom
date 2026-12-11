@@ -48,4 +48,7 @@ const (
 	FirstName          Column = "first_name"
 	LastName           Column = "last_name"
 	IDNumber           Column = "id_number"
+	PaymentStatus      Column = "payment_status"
+	PaymentAmountCents Column = "payment_amount_cents"
+	PaidAt             Column = "paid_at"
 )

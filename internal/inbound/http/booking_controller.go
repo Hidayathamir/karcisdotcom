@@ -147,3 +147,51 @@ func (c *BookingController) ListPassengers(ctx *fiber.Ctx) error {
 
 	return response.Data(ctx, http.StatusOK, res)
 }
+
+// MockPayment godoc
+//
+//	@Summary		Mock-pay a booking
+//	@Description	Simulate payment for the caller's own booking. The result field (success default, or failed) is the mock gateway outcome; no real payment is processed. Success sets PAID, failure records FAILED and leaves the booking retryable until its hold expires. Passenger count must match the booking exactly. Repeat calls on a PAID booking are idempotent.
+//	@Tags			bookings
+//	@Produce		json
+//	@Param			code	path	string					true	"Booking Code"
+//	@Param			request	body	dto.MockPaymentRequest	true	"Mock Payment Request"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.MockPaymentResponse]
+//	@Failure		400	{object}	response.WebResponse[any]
+//	@Failure		404	{object}	response.WebResponse[any]
+//	@Failure		409	{object}	response.WebResponse[any]
+//	@Router			/api/bookings/{code}/payment/mock [post]
+func (c *BookingController) MockPayment(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	userAuth := ctxuserauth.Get(ctx.UserContext())
+	if userAuth == nil {
+		err := errkit.SetCode(errors.New("unauthorized"), http.StatusUnauthorized)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).MockPayment")
+	}
+
+	req := dto.MockPaymentRequest{}
+	// An empty body is valid input: Result stays empty and MockPayment
+	// applies the default SUCCESS outcome.
+	if len(ctx.Body()) > 0 {
+		if err := ctx.BodyParser(&req); err != nil {
+			err = errkit.SetCode(err, http.StatusBadRequest)
+			logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+			return errkit.AddFuncName(err, "http.(*BookingController).MockPayment")
+		}
+	}
+	// Owner and code come from the token and the path, never the body.
+	req.UserID = userAuth.ID
+	req.Code = ctx.Params("code")
+
+	res, err := c.Usecase.MockPayment(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).MockPayment")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}

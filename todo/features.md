@@ -103,7 +103,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: add/extend `test/e2etest/` test for this feature's acceptance
     criteria; `make go-e2e-test` must pass (infra + `make run-all`).
 
-- [ ] **F7 — Mock payment**
+- [x] **F7 — Mock payment**
   - Add `POST /api/bookings/{code}/payment/mock`.
   - Mock result field (`success`/`failed`, default `success`) simulates
     the gateway. No real payment keys or external calls.

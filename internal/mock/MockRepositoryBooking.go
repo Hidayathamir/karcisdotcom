@@ -33,6 +33,9 @@ var _ repository.BookingRepository = &BookingRepositoryMock{}
 //			FindByCodeAndUserIDForUpdateFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 //				panic("mock out the FindByCodeAndUserIDForUpdate method")
 //			},
+//			UpdateFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
+//				panic("mock out the Update method")
+//			},
 //		}
 //
 //		// use mockedBookingRepository in code that requires repository.BookingRepository
@@ -51,6 +54,9 @@ type BookingRepositoryMock struct {
 
 	// FindByCodeAndUserIDForUpdateFunc mocks the FindByCodeAndUserIDForUpdate method.
 	FindByCodeAndUserIDForUpdateFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error
+
+	// UpdateFunc mocks the Update method.
+	UpdateFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -100,11 +106,21 @@ type BookingRepositoryMock struct {
 			// UserID is the userID argument value.
 			UserID int64
 		}
+		// Update holds details about calls to the Update method.
+		Update []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Booking is the booking argument value.
+			Booking *entity.Booking
+		}
 	}
 	lockCreate                       sync.RWMutex
 	lockFindByCode                   sync.RWMutex
 	lockFindByCodeAndUserID          sync.RWMutex
 	lockFindByCodeAndUserIDForUpdate sync.RWMutex
+	lockUpdate                       sync.RWMutex
 }
 
 // Create calls CreateFunc.
@@ -284,5 +300,45 @@ func (mock *BookingRepositoryMock) FindByCodeAndUserIDForUpdateCalls() []struct 
 	mock.lockFindByCodeAndUserIDForUpdate.RLock()
 	calls = mock.calls.FindByCodeAndUserIDForUpdate
 	mock.lockFindByCodeAndUserIDForUpdate.RUnlock()
+	return calls
+}
+
+// Update calls UpdateFunc.
+func (mock *BookingRepositoryMock) Update(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
+	if mock.UpdateFunc == nil {
+		panic("BookingRepositoryMock.UpdateFunc: method is nil but BookingRepository.Update was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		Db      *gorm.DB
+		Booking *entity.Booking
+	}{
+		Ctx:     ctx,
+		Db:      db,
+		Booking: booking,
+	}
+	mock.lockUpdate.Lock()
+	mock.calls.Update = append(mock.calls.Update, callInfo)
+	mock.lockUpdate.Unlock()
+	return mock.UpdateFunc(ctx, db, booking)
+}
+
+// UpdateCalls gets all the calls that were made to Update.
+// Check the length with:
+//
+//	len(mockedBookingRepository.UpdateCalls())
+func (mock *BookingRepositoryMock) UpdateCalls() []struct {
+	Ctx     context.Context
+	Db      *gorm.DB
+	Booking *entity.Booking
+} {
+	var calls []struct {
+		Ctx     context.Context
+		Db      *gorm.DB
+		Booking *entity.Booking
+	}
+	mock.lockUpdate.RLock()
+	calls = mock.calls.Update
+	mock.lockUpdate.RUnlock()
 	return calls
 }

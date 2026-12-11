@@ -45,6 +45,22 @@ func newBookingUsecase(t *testing.T) (*bookingusecase.BookingUsecaseImpl, *mock.
 	return u, bookingRepo, fareRepo, sqlMockDB
 }
 
+func newBookingPaymentUsecase(t *testing.T) (*bookingusecase.BookingUsecaseImpl, *mock.BookingRepositoryMock, *mock.BookingPassengerRepositoryMock, sqlmock.Sqlmock) {
+	t.Helper()
+
+	gormDB, sqlMockDB := newFakeDB(t)
+	bookingRepo := &mock.BookingRepositoryMock{}
+	passengerRepo := &mock.BookingPassengerRepositoryMock{}
+
+	u := &bookingusecase.BookingUsecaseImpl{
+		DB:                         gormDB,
+		BookingRepository:          bookingRepo,
+		BookingPassengerRepository: passengerRepo,
+	}
+
+	return u, bookingRepo, passengerRepo, sqlMockDB
+}
+
 func newBookingPassengerUsecase(t *testing.T) (*bookingusecase.BookingUsecaseImpl, *mock.BookingRepositoryMock, *mock.BookingPassengerRepositoryMock, sqlmock.Sqlmock) {
 	t.Helper()
 

@@ -97,6 +97,7 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 			TotalPerPassengerCents: row.BasePriceCents + row.TaxCents + row.FeeCents,
 			PassengerCount:         passengers,
 			Status:                 entity.BookingStatusPendingPayment,
+			PaymentStatus:          entity.BookingPaymentStatusUnpaid,
 			HoldExpiresAt:          now.Add(holdDuration),
 		}
 		booking.TotalPriceCents = booking.TotalPerPassengerCents * int64(passengers)
@@ -116,8 +117,9 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 }
 
 var (
-	errPassengerOverCapacity = errors.New("passenger count exceeds the booked passenger count")
-	errBookingHoldExpired    = errors.New("booking hold has expired")
+	errPassengerOverCapacity  = errors.New("passenger count exceeds the booked passenger count")
+	errBookingHoldExpired     = errors.New("booking hold has expired")
+	errPassengerCountMismatch = errors.New("passenger count does not match the booking")
 )
 
 // AddPassengers appends passengers to the owner's booking. The booking row
@@ -213,6 +215,81 @@ func (u *BookingUsecaseImpl) ListPassengers(ctx context.Context, userID int64, c
 
 	res := dto.ListBookingPassengersResponse{}
 	converter.EntityBookingPassengerListToDtoListBookingPassengersResponse(booking.Code, booking.PassengerCount, rows, &res)
+	return res, nil
+}
+
+// MockPayment settles the owner's booking through the simulated gateway.
+// The booking row is locked (SELECT ... FOR UPDATE) so concurrent attempts
+// serialize: a PAID booking returns its stored outcome unchanged (idempotent,
+// and a later "failed" call cannot un-pay it), while UNPAID/FAILED bookings
+// require a live hold and an exact passenger roster — F6's payment gate.
+// Success sets PAID on both lifecycles with the snapshot total; failure only
+// records FAILED, leaving the booking PENDING_PAYMENT so retry stays possible
+// until the hold lapses. Another user's code is a 404.
+func (u *BookingUsecaseImpl) MockPayment(ctx context.Context, req dto.MockPaymentRequest) (dto.MockPaymentResponse, error) {
+	normalized := req
+	normalized.Code = strings.TrimSpace(req.Code)
+	normalized.Result = strings.ToUpper(strings.TrimSpace(req.Result))
+	if err := validatorkit.Validate.Struct(&normalized); err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.MockPaymentResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
+	}
+	req = normalized
+
+	booking := entity.Booking{}
+	now := time.Now().UTC()
+	err := u.DB.Transaction(func(tx *gorm.DB) error {
+		if err := u.BookingRepository.FindByCodeAndUserIDForUpdate(ctx, tx, &booking, req.Code, req.UserID); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
+		}
+
+		// Already paid: replay the stored outcome under the row lock. This
+		// check precedes the hold/roster gates so a repeat call (even "failed"
+		// or after the hold lapsed) is a no-op success, never a charge or error.
+		if booking.PaymentStatus == entity.BookingPaymentStatusPaid {
+			return nil
+		}
+
+		if !now.Before(booking.HoldExpiresAt) {
+			err := errkit.SetCode(errBookingHoldExpired, http.StatusConflict)
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
+		}
+
+		var count int64
+		if err := u.BookingPassengerRepository.CountByBookingID(ctx, tx, &count, booking.ID); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
+		}
+		if count != int64(booking.PassengerCount) {
+			err := errkit.SetCode(errPassengerCountMismatch, http.StatusConflict)
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
+		}
+
+		if req.Result == "FAILED" {
+			booking.PaymentStatus = entity.BookingPaymentStatusFailed
+			booking.PaymentAmountCents = 0
+			booking.PaidAt = nil
+			if err := u.BookingRepository.Update(ctx, tx, &booking); err != nil {
+				return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
+			}
+			return nil
+		}
+
+		booking.Status = entity.BookingStatusPaid
+		booking.PaymentStatus = entity.BookingPaymentStatusPaid
+		booking.PaymentAmountCents = booking.TotalPriceCents
+		paidAt := now
+		booking.PaidAt = &paidAt
+		if err := u.BookingRepository.Update(ctx, tx, &booking); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
+		}
+		return nil
+	})
+	if err != nil {
+		return dto.MockPaymentResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
+	}
+
+	res := dto.MockPaymentResponse{}
+	converter.EntityBookingToDtoMockPaymentResponse(booking, &res)
 	return res, nil
 }
 

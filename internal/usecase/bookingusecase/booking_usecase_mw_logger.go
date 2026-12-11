@@ -53,6 +53,21 @@ func (u *BookingUsecaseMwLogger) AddPassengers(ctx context.Context, req dto.AddB
 	return res, err
 }
 
+func (u *BookingUsecaseMwLogger) MockPayment(ctx context.Context, req dto.MockPaymentRequest) (dto.MockPaymentResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.MockPayment(ctx, req)
+	telemetry.RecordError(span, err)
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
 func (u *BookingUsecaseMwLogger) ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

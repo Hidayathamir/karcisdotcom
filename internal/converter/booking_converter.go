@@ -5,6 +5,19 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 )
 
+// MockPayment charges the booking snapshot total through the simulated
+// gateway. This is the sole allow site for mock payments; no real gateway.
+func EntityBookingToDtoMockPaymentResponse(booking entity.Booking, res *dto.MockPaymentResponse) {
+	res.Code = booking.Code
+	res.Status = string(booking.Status)
+	res.PaymentStatus = string(booking.PaymentStatus)
+	res.AmountCents = booking.TotalPriceCents
+	res.PaymentAmountCents = booking.PaymentAmountCents
+	res.PassengerCount = booking.PassengerCount
+	res.PaidAt = booking.PaidAt
+	res.HoldExpiresAt = booking.HoldExpiresAt
+}
+
 // EntityBookingToDtoCreateBookingResponse maps the persisted booking,
 // including its fare snapshot, to the create response.
 func EntityBookingToDtoCreateBookingResponse(booking entity.Booking, res *dto.CreateBookingResponse) {
