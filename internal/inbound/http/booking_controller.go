@@ -3,6 +3,7 @@ package http
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
@@ -224,6 +225,96 @@ func (c *BookingController) MockPayment(ctx *fiber.Ctx) error {
 	if err != nil {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).MockPayment")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}
+
+// ListOrders godoc
+//
+//	@Summary		List the caller's orders
+//	@Description	List the authenticated user's own orders, newest first, paginated. The status query (PENDING_PAYMENT or PAID) optionally filters by lifecycle; other users' orders never appear.
+//	@Tags			bookings
+//	@Produce		json
+//	@Param			status	query	string	false	"Status Filter (PENDING_PAYMENT or PAID)"
+//	@Param			page	query	int		false	"Page"
+//	@Param			size	query	int		false	"Page Size"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.ListOrdersResponse]
+//	@Failure		400	{object}	response.WebResponse[any]
+//	@Router			/api/orders [get]
+func (c *BookingController) ListOrders(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	userAuth := ctxuserauth.Get(ctx.UserContext())
+	if userAuth == nil {
+		err := errkit.SetCode(errors.New("unauthorized"), http.StatusUnauthorized)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).ListOrders")
+	}
+
+	req := dto.ListOrdersRequest{
+		UserID: userAuth.ID,
+		Status: ctx.Query("status"),
+	}
+	// Owner comes from the token, never the query; page/size parse here so a
+	// non-numeric value is a 400 instead of a silent default.
+	if raw := ctx.Query("page"); raw != "" {
+		page, err := strconv.Atoi(raw)
+		if err != nil {
+			err = errkit.SetCode(err, http.StatusBadRequest)
+			logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+			return errkit.AddFuncName(err, "http.(*BookingController).ListOrders")
+		}
+		req.Page = page
+	}
+	if raw := ctx.Query("size"); raw != "" {
+		size, err := strconv.Atoi(raw)
+		if err != nil {
+			err = errkit.SetCode(err, http.StatusBadRequest)
+			logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+			return errkit.AddFuncName(err, "http.(*BookingController).ListOrders")
+		}
+		req.Size = size
+	}
+
+	res, err := c.Usecase.ListOrders(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).ListOrders")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}
+
+// GetOrder godoc
+//
+//	@Summary		Get one order
+//	@Description	Get the caller's own order by booking code, with its flight summary, passengers, payment state, and ticket status. Another user's code is a 404.
+//	@Tags			bookings
+//	@Produce		json
+//	@Param			code	path	string	true	"Booking Code"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.GetOrderResponse]
+//	@Failure		400	{object}	response.WebResponse[any]
+//	@Failure		404	{object}	response.WebResponse[any]
+//	@Router			/api/orders/{code} [get]
+func (c *BookingController) GetOrder(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	userAuth := ctxuserauth.Get(ctx.UserContext())
+	if userAuth == nil {
+		err := errkit.SetCode(errors.New("unauthorized"), http.StatusUnauthorized)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).GetOrder")
+	}
+
+	res, err := c.Usecase.GetOrder(ctx.UserContext(), userAuth.ID, ctx.Params("code"))
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).GetOrder")
 	}
 
 	return response.Data(ctx, http.StatusOK, res)

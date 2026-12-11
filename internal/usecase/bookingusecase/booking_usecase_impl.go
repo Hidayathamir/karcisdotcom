@@ -338,3 +338,84 @@ func generateBookingCode() (string, error) {
 	}
 	return strings.ToUpper(hex.EncodeToString(buf)), nil
 }
+
+const (
+	defaultOrderPage = 1
+	defaultOrderSize = 20
+)
+
+// totalPages is the ceiling page count for a paged total; a zero total has
+// zero pages.
+func totalPages(total, size int64) int64 {
+	if total == 0 || size == 0 {
+		return 0
+	}
+	return (total + size - 1) / size
+}
+
+// ListOrders returns one page of the caller's own orders, newest first. The
+// query is always scoped to the token owner, so another user's orders can
+// never appear; an unknown status filter is a 400, never an empty page.
+func (u *BookingUsecaseImpl) ListOrders(ctx context.Context, req dto.ListOrdersRequest) (dto.ListOrdersResponse, error) {
+	normalized := req
+	normalized.Status = strings.ToUpper(strings.TrimSpace(req.Status))
+	if err := validatorkit.Validate.Struct(&normalized); err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.ListOrdersResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).ListOrders")
+	}
+	req = normalized
+
+	page := req.Page
+	if page == 0 {
+		page = defaultOrderPage
+	}
+	size := req.Size
+	if size == 0 {
+		size = defaultOrderSize
+	}
+
+	rows := entity.BookingList{}
+	var total int64
+	if err := u.BookingRepository.ListByUserID(ctx, u.DB, &rows, &total, req.UserID, req.Status, page, size); err != nil {
+		return dto.ListOrdersResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).ListOrders")
+	}
+
+	res := dto.ListOrdersResponse{
+		Orders:    make([]dto.OrderItem, 0, len(rows)),
+		Status:    req.Status,
+		Page:      page,
+		Size:      size,
+		TotalItem: total,
+		TotalPage: totalPages(total, int64(size)),
+	}
+	for _, row := range rows {
+		item := dto.OrderItem{}
+		converter.EntityBookingToDtoOrderItem(row, &item)
+		res.Orders = append(res.Orders, item)
+	}
+	return res, nil
+}
+
+// GetOrder returns one owned order with its roster, payment state, and
+// ticket status. Another user's code is a 404, indistinguishable from a
+// missing order.
+func (u *BookingUsecaseImpl) GetOrder(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error) {
+	if strings.TrimSpace(code) == "" || userID < 1 {
+		err := errkit.SetCode(errors.New("invalid booking code or user"), http.StatusBadRequest)
+		return dto.GetOrderResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).GetOrder")
+	}
+
+	booking := entity.Booking{}
+	if err := u.BookingRepository.FindByCodeAndUserID(ctx, u.DB, &booking, code, userID); err != nil {
+		return dto.GetOrderResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).GetOrder")
+	}
+
+	rows := entity.BookingPassengerList{}
+	if err := u.BookingPassengerRepository.ListByBookingID(ctx, u.DB, &rows, booking.ID); err != nil {
+		return dto.GetOrderResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).GetOrder")
+	}
+
+	res := dto.GetOrderResponse{}
+	converter.EntityBookingToDtoGetOrderResponse(booking, rows, &res)
+	return res, nil
+}

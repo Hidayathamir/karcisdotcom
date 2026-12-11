@@ -21,6 +21,7 @@ type BookingRepository interface {
 	FindByCode(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string) error
 	FindByCodeAndUserID(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error
 	FindByCodeAndUserIDForUpdate(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error
+	ListByUserID(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page, size int) error
 }
 
 var _ BookingRepository = &BookingRepositoryImpl{}
@@ -85,6 +86,28 @@ func (r *BookingRepositoryImpl) FindByCodeAndUserIDForUpdate(ctx context.Context
 			err = errkit.SetCode(err, http.StatusNotFound)
 		}
 		return errkit.AddFuncName(err, "repository.(*BookingRepositoryImpl).FindByCodeAndUserIDForUpdate")
+	}
+	return nil
+}
+
+// ListByUserID returns one page of the owner's bookings, newest first, plus
+// the unpaged total under the same filter. An empty status lists every
+// lifecycle; the ID tiebreak keeps the order stable when created_at ties.
+func (r *BookingRepositoryImpl) ListByUserID(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page, size int) error {
+	query := db.WithContext(ctx).Model(&entity.Booking{}).Where(column.UserID.Eq(userID))
+	if status != "" {
+		statusQuery, statusArg := column.Status.Eq(status)
+		query = query.Where(statusQuery, statusArg)
+	}
+	if err := query.Count(count).Error; err != nil {
+		return errkit.AddFuncName(err, "repository.(*BookingRepositoryImpl).ListByUserID")
+	}
+
+	offset := (page - 1) * size
+	err := query.Order(column.CreatedAt.Str() + " DESC").Order(column.ID.Str() + " DESC").
+		Limit(size).Offset(offset).Find(rows).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*BookingRepositoryImpl).ListByUserID")
 	}
 	return nil
 }

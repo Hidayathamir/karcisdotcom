@@ -415,6 +415,103 @@
                 }
             }
         },
+        "/api/orders": {
+            "get": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "List the authenticated user's own orders, newest first, paginated. The status query (PENDING_PAYMENT or PAID) optionally filters by lifecycle; other users' orders never appear.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookings"
+                ],
+                "summary": "List the caller's orders",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Status Filter (PENDING_PAYMENT or PAID)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page Size",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_ListOrdersResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/orders/{code}": {
+            "get": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "Get the caller's own order by booking code, with its flight summary, passengers, payment state, and ticket status. Another user's code is a 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookings"
+                ],
+                "summary": "Get one order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking Code",
+                        "name": "code",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_GetOrderResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/api/users": {
             "post": {
                 "description": "Register a new user account",
@@ -1024,6 +1121,86 @@
                 }
             }
         },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.GetOrderResponse": {
+            "type": "object",
+            "properties": {
+                "airline_code": {
+                    "type": "string"
+                },
+                "arrival_at": {
+                    "type": "string"
+                },
+                "base_price_cents": {
+                    "type": "integer"
+                },
+                "cabin_class": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "departure_at": {
+                    "type": "string"
+                },
+                "destination_code": {
+                    "type": "string"
+                },
+                "fare_basis_code": {
+                    "type": "string"
+                },
+                "fee_cents": {
+                    "type": "integer"
+                },
+                "flight_number": {
+                    "type": "string"
+                },
+                "hold_expires_at": {
+                    "type": "string"
+                },
+                "origin_code": {
+                    "type": "string"
+                },
+                "paid_at": {
+                    "type": "string"
+                },
+                "passenger_count": {
+                    "type": "integer"
+                },
+                "passengers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.BookingPassengerResponse"
+                    }
+                },
+                "payment_amount_cents": {
+                    "type": "integer"
+                },
+                "payment_status": {
+                    "type": "string"
+                },
+                "qr_payload": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "tax_cents": {
+                    "type": "integer"
+                },
+                "ticket_status": {
+                    "type": "string"
+                },
+                "total_per_passenger_cents": {
+                    "type": "integer"
+                },
+                "total_price_cents": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_Hidayathamir_karcisdotcom_internal_dto.ListBookingPassengersResponse": {
             "type": "object",
             "properties": {
@@ -1038,6 +1215,32 @@
                     "items": {
                         "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.BookingPassengerResponse"
                     }
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.ListOrdersResponse": {
+            "type": "object",
+            "properties": {
+                "orders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.OrderItem"
+                    }
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "total_item": {
+                    "type": "integer"
+                },
+                "total_page": {
+                    "type": "integer"
                 }
             }
         },
@@ -1096,6 +1299,68 @@
                 },
                 "status": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.OrderItem": {
+            "type": "object",
+            "properties": {
+                "airline_code": {
+                    "type": "string"
+                },
+                "arrival_at": {
+                    "type": "string"
+                },
+                "cabin_class": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "departure_at": {
+                    "type": "string"
+                },
+                "destination_code": {
+                    "type": "string"
+                },
+                "fare_basis_code": {
+                    "type": "string"
+                },
+                "flight_number": {
+                    "type": "string"
+                },
+                "hold_expires_at": {
+                    "type": "string"
+                },
+                "origin_code": {
+                    "type": "string"
+                },
+                "paid_at": {
+                    "type": "string"
+                },
+                "passenger_count": {
+                    "type": "integer"
+                },
+                "payment_amount_cents": {
+                    "type": "integer"
+                },
+                "payment_status": {
+                    "type": "string"
+                },
+                "qr_payload": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "ticket_status": {
+                    "type": "string"
+                },
+                "total_price_cents": {
+                    "type": "integer"
                 }
             }
         },
@@ -1331,11 +1596,45 @@
                 }
             }
         },
+        "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_GetOrderResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.GetOrderResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
         "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_ListBookingPassengersResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.ListBookingPassengersResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_ListOrdersResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.ListOrdersResponse"
                 },
                 "error_detail": {
                     "type": "string"

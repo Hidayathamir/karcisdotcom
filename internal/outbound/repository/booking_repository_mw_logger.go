@@ -111,3 +111,25 @@ func (r *BookingRepositoryMwLogger) FindByCode(ctx context.Context, db *gorm.DB,
 
 	return err
 }
+
+func (r *BookingRepositoryMwLogger) ListByUserID(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page, size int) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.ListByUserID(ctx, db, rows, count, userID, status, page, size)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"user_id": userID,
+		"status":  status,
+		"page":    page,
+		"size":    size,
+		"rows":    rows,
+		"count":   count,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}

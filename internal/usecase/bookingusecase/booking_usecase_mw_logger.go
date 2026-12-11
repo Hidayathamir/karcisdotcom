@@ -101,3 +101,36 @@ func (u *BookingUsecaseMwLogger) ListPassengers(ctx context.Context, userID int6
 
 	return res, err
 }
+
+func (u *BookingUsecaseMwLogger) ListOrders(ctx context.Context, req dto.ListOrdersRequest) (dto.ListOrdersResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.ListOrders(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
+func (u *BookingUsecaseMwLogger) GetOrder(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.GetOrder(ctx, userID, code)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"user_id": userID,
+		"code":    code,
+		"res":     res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}

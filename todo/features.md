@@ -121,7 +121,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: add/extend `test/e2etest/` test for this feature's acceptance
     criteria; `make go-e2e-test` must pass (infra + `make run-all`).
 
-- [ ] **F9 — Order list and detail**
+- [x] **F9 — Order list and detail**
   - Add `GET /api/orders` (own orders only, paginated, status filter).
   - Add `GET /api/orders/{code}` with flight, passengers, payment,
     and ticket status.

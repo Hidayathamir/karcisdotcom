@@ -33,6 +33,9 @@ var _ repository.BookingRepository = &BookingRepositoryMock{}
 //			FindByCodeAndUserIDForUpdateFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 //				panic("mock out the FindByCodeAndUserIDForUpdate method")
 //			},
+//			ListByUserIDFunc: func(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page int, size int) error {
+//				panic("mock out the ListByUserID method")
+//			},
 //			UpdateFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
 //				panic("mock out the Update method")
 //			},
@@ -54,6 +57,9 @@ type BookingRepositoryMock struct {
 
 	// FindByCodeAndUserIDForUpdateFunc mocks the FindByCodeAndUserIDForUpdate method.
 	FindByCodeAndUserIDForUpdateFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error
+
+	// ListByUserIDFunc mocks the ListByUserID method.
+	ListByUserIDFunc func(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page int, size int) error
 
 	// UpdateFunc mocks the Update method.
 	UpdateFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error
@@ -106,6 +112,25 @@ type BookingRepositoryMock struct {
 			// UserID is the userID argument value.
 			UserID int64
 		}
+		// ListByUserID holds details about calls to the ListByUserID method.
+		ListByUserID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Rows is the rows argument value.
+			Rows *entity.BookingList
+			// Count is the count argument value.
+			Count *int64
+			// UserID is the userID argument value.
+			UserID int64
+			// Status is the status argument value.
+			Status string
+			// Page is the page argument value.
+			Page int
+			// Size is the size argument value.
+			Size int
+		}
 		// Update holds details about calls to the Update method.
 		Update []struct {
 			// Ctx is the ctx argument value.
@@ -120,6 +145,7 @@ type BookingRepositoryMock struct {
 	lockFindByCode                   sync.RWMutex
 	lockFindByCodeAndUserID          sync.RWMutex
 	lockFindByCodeAndUserIDForUpdate sync.RWMutex
+	lockListByUserID                 sync.RWMutex
 	lockUpdate                       sync.RWMutex
 }
 
@@ -300,6 +326,66 @@ func (mock *BookingRepositoryMock) FindByCodeAndUserIDForUpdateCalls() []struct 
 	mock.lockFindByCodeAndUserIDForUpdate.RLock()
 	calls = mock.calls.FindByCodeAndUserIDForUpdate
 	mock.lockFindByCodeAndUserIDForUpdate.RUnlock()
+	return calls
+}
+
+// ListByUserID calls ListByUserIDFunc.
+func (mock *BookingRepositoryMock) ListByUserID(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page int, size int) error {
+	if mock.ListByUserIDFunc == nil {
+		panic("BookingRepositoryMock.ListByUserIDFunc: method is nil but BookingRepository.ListByUserID was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		Db     *gorm.DB
+		Rows   *entity.BookingList
+		Count  *int64
+		UserID int64
+		Status string
+		Page   int
+		Size   int
+	}{
+		Ctx:    ctx,
+		Db:     db,
+		Rows:   rows,
+		Count:  count,
+		UserID: userID,
+		Status: status,
+		Page:   page,
+		Size:   size,
+	}
+	mock.lockListByUserID.Lock()
+	mock.calls.ListByUserID = append(mock.calls.ListByUserID, callInfo)
+	mock.lockListByUserID.Unlock()
+	return mock.ListByUserIDFunc(ctx, db, rows, count, userID, status, page, size)
+}
+
+// ListByUserIDCalls gets all the calls that were made to ListByUserID.
+// Check the length with:
+//
+//	len(mockedBookingRepository.ListByUserIDCalls())
+func (mock *BookingRepositoryMock) ListByUserIDCalls() []struct {
+	Ctx    context.Context
+	Db     *gorm.DB
+	Rows   *entity.BookingList
+	Count  *int64
+	UserID int64
+	Status string
+	Page   int
+	Size   int
+} {
+	var calls []struct {
+		Ctx    context.Context
+		Db     *gorm.DB
+		Rows   *entity.BookingList
+		Count  *int64
+		UserID int64
+		Status string
+		Page   int
+		Size   int
+	}
+	mock.lockListByUserID.RLock()
+	calls = mock.calls.ListByUserID
+	mock.lockListByUserID.RUnlock()
 	return calls
 }
 

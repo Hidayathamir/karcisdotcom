@@ -29,6 +29,12 @@ var _ bookingusecase.BookingUsecase = &BookingUsecaseMock{}
 //			GetETicketFunc: func(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error) {
 //				panic("mock out the GetETicket method")
 //			},
+//			GetOrderFunc: func(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error) {
+//				panic("mock out the GetOrder method")
+//			},
+//			ListOrdersFunc: func(ctx context.Context, req dto.ListOrdersRequest) (dto.ListOrdersResponse, error) {
+//				panic("mock out the ListOrders method")
+//			},
 //			ListPassengersFunc: func(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
 //				panic("mock out the ListPassengers method")
 //			},
@@ -50,6 +56,12 @@ type BookingUsecaseMock struct {
 
 	// GetETicketFunc mocks the GetETicket method.
 	GetETicketFunc func(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error)
+
+	// GetOrderFunc mocks the GetOrder method.
+	GetOrderFunc func(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error)
+
+	// ListOrdersFunc mocks the ListOrders method.
+	ListOrdersFunc func(ctx context.Context, req dto.ListOrdersRequest) (dto.ListOrdersResponse, error)
 
 	// ListPassengersFunc mocks the ListPassengers method.
 	ListPassengersFunc func(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error)
@@ -82,6 +94,22 @@ type BookingUsecaseMock struct {
 			// Code is the code argument value.
 			Code string
 		}
+		// GetOrder holds details about calls to the GetOrder method.
+		GetOrder []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID int64
+			// Code is the code argument value.
+			Code string
+		}
+		// ListOrders holds details about calls to the ListOrders method.
+		ListOrders []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.ListOrdersRequest
+		}
 		// ListPassengers holds details about calls to the ListPassengers method.
 		ListPassengers []struct {
 			// Ctx is the ctx argument value.
@@ -102,6 +130,8 @@ type BookingUsecaseMock struct {
 	lockAddPassengers  sync.RWMutex
 	lockCreate         sync.RWMutex
 	lockGetETicket     sync.RWMutex
+	lockGetOrder       sync.RWMutex
+	lockListOrders     sync.RWMutex
 	lockListPassengers sync.RWMutex
 	lockMockPayment    sync.RWMutex
 }
@@ -215,6 +245,82 @@ func (mock *BookingUsecaseMock) GetETicketCalls() []struct {
 	mock.lockGetETicket.RLock()
 	calls = mock.calls.GetETicket
 	mock.lockGetETicket.RUnlock()
+	return calls
+}
+
+// GetOrder calls GetOrderFunc.
+func (mock *BookingUsecaseMock) GetOrder(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error) {
+	if mock.GetOrderFunc == nil {
+		panic("BookingUsecaseMock.GetOrderFunc: method is nil but BookingUsecase.GetOrder was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		UserID int64
+		Code   string
+	}{
+		Ctx:    ctx,
+		UserID: userID,
+		Code:   code,
+	}
+	mock.lockGetOrder.Lock()
+	mock.calls.GetOrder = append(mock.calls.GetOrder, callInfo)
+	mock.lockGetOrder.Unlock()
+	return mock.GetOrderFunc(ctx, userID, code)
+}
+
+// GetOrderCalls gets all the calls that were made to GetOrder.
+// Check the length with:
+//
+//	len(mockedBookingUsecase.GetOrderCalls())
+func (mock *BookingUsecaseMock) GetOrderCalls() []struct {
+	Ctx    context.Context
+	UserID int64
+	Code   string
+} {
+	var calls []struct {
+		Ctx    context.Context
+		UserID int64
+		Code   string
+	}
+	mock.lockGetOrder.RLock()
+	calls = mock.calls.GetOrder
+	mock.lockGetOrder.RUnlock()
+	return calls
+}
+
+// ListOrders calls ListOrdersFunc.
+func (mock *BookingUsecaseMock) ListOrders(ctx context.Context, req dto.ListOrdersRequest) (dto.ListOrdersResponse, error) {
+	if mock.ListOrdersFunc == nil {
+		panic("BookingUsecaseMock.ListOrdersFunc: method is nil but BookingUsecase.ListOrders was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.ListOrdersRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockListOrders.Lock()
+	mock.calls.ListOrders = append(mock.calls.ListOrders, callInfo)
+	mock.lockListOrders.Unlock()
+	return mock.ListOrdersFunc(ctx, req)
+}
+
+// ListOrdersCalls gets all the calls that were made to ListOrders.
+// Check the length with:
+//
+//	len(mockedBookingUsecase.ListOrdersCalls())
+func (mock *BookingUsecaseMock) ListOrdersCalls() []struct {
+	Ctx context.Context
+	Req dto.ListOrdersRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.ListOrdersRequest
+	}
+	mock.lockListOrders.RLock()
+	calls = mock.calls.ListOrders
+	mock.lockListOrders.RUnlock()
 	return calls
 }
 
