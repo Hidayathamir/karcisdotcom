@@ -28,9 +28,16 @@ No real flight provider, no real payment gateway, no hotels/trains.
   and report the findings.
 - Finish (only after review PASS): tick the box for this feature in this
   file and make exactly one Conventional Commit on your feature branch.
-  Do NOT merge and do NOT push — the runner merges `--ff-only` to `main`
-  and pushes `main` only after verifying: outcome succeeded, box ticked,
-  exactly 1 commit on the branch, clean tree.
+  Then land it yourself, in this order: checkout `main`; merge `--ff-only`
+  your feature branch; push `main` (SSH URL below — the https remote has
+  no credential unattended); delete your feature branch
+  (`git branch -d <branch>`).
+- Git hooks run on commit/merge/push. If any hook or git step fails, FIX
+  the cause in-session (fix code/message, amend the feature commit if
+  needed, re-run checks) and retry the failed step. Max 3 fix attempts
+  per failing step; after that stop and report the exact error. Never
+  bypass hooks (`--no-verify`), never force-push.
+- Push URL: `git@github.com:Hidayathamir/karcisdotcom.git`.
 
 ## Features (dependency order)
 
