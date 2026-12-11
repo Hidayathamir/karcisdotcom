@@ -6,3 +6,4 @@ signoz/deploy/common/clickhouse/user_scripts/histogramQuantile
 logs/
 node_modules/
 strix_runs/
+__pycache__/
