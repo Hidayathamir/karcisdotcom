@@ -218,6 +218,40 @@ func (u *BookingUsecaseImpl) ListPassengers(ctx context.Context, userID int64, c
 	return res, nil
 }
 
+var errTicketNotPaid = errors.New("e-ticket is available only after payment succeeds")
+
+// GetETicket returns the owner's e-ticket, issued only once the mock payment
+// settled. The PAID gate checks both lifecycles, so a FAILED attempt, an
+// unpaid hold, or a booking whose status drifted away from PAID never leaks a
+// ticket or QR payload. Another user's code is a 404, indistinguishable from
+// a missing booking. The read needs no transaction: nothing is mutated, and
+// the booking+roster pair is a consistent snapshot enough for display.
+func (u *BookingUsecaseImpl) GetETicket(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error) {
+	if strings.TrimSpace(code) == "" || userID < 1 {
+		err := errkit.SetCode(errors.New("invalid booking code or user"), http.StatusBadRequest)
+		return dto.GetETicketResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).GetETicket")
+	}
+
+	booking := entity.Booking{}
+	if err := u.BookingRepository.FindByCodeAndUserID(ctx, u.DB, &booking, code, userID); err != nil {
+		return dto.GetETicketResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).GetETicket")
+	}
+
+	if booking.Status != entity.BookingStatusPaid || booking.PaymentStatus != entity.BookingPaymentStatusPaid {
+		err := errkit.SetCode(errTicketNotPaid, http.StatusConflict)
+		return dto.GetETicketResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).GetETicket")
+	}
+
+	rows := entity.BookingPassengerList{}
+	if err := u.BookingPassengerRepository.ListByBookingID(ctx, u.DB, &rows, booking.ID); err != nil {
+		return dto.GetETicketResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).GetETicket")
+	}
+
+	res := dto.GetETicketResponse{}
+	converter.EntityBookingToDtoGetETicketResponse(booking, rows, &res)
+	return res, nil
+}
+
 // MockPayment settles the owner's booking through the simulated gateway.
 // The booking row is locked (SELECT ... FOR UPDATE) so concurrent attempts
 // serialize: a PAID booking returns its stored outcome unchanged (idempotent,

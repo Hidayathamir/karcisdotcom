@@ -15,6 +15,7 @@ type BookingUsecase interface {
 	Create(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error)
 	AddPassengers(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error)
 	ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error)
+	GetETicket(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error)
 	MockPayment(ctx context.Context, req dto.MockPaymentRequest) (dto.MockPaymentResponse, error)
 }
 

@@ -26,6 +26,9 @@ var _ bookingusecase.BookingUsecase = &BookingUsecaseMock{}
 //			CreateFunc: func(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error) {
 //				panic("mock out the Create method")
 //			},
+//			GetETicketFunc: func(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error) {
+//				panic("mock out the GetETicket method")
+//			},
 //			ListPassengersFunc: func(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
 //				panic("mock out the ListPassengers method")
 //			},
@@ -44,6 +47,9 @@ type BookingUsecaseMock struct {
 
 	// CreateFunc mocks the Create method.
 	CreateFunc func(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error)
+
+	// GetETicketFunc mocks the GetETicket method.
+	GetETicketFunc func(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error)
 
 	// ListPassengersFunc mocks the ListPassengers method.
 	ListPassengersFunc func(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error)
@@ -67,6 +73,15 @@ type BookingUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.CreateBookingRequest
 		}
+		// GetETicket holds details about calls to the GetETicket method.
+		GetETicket []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID int64
+			// Code is the code argument value.
+			Code string
+		}
 		// ListPassengers holds details about calls to the ListPassengers method.
 		ListPassengers []struct {
 			// Ctx is the ctx argument value.
@@ -86,6 +101,7 @@ type BookingUsecaseMock struct {
 	}
 	lockAddPassengers  sync.RWMutex
 	lockCreate         sync.RWMutex
+	lockGetETicket     sync.RWMutex
 	lockListPassengers sync.RWMutex
 	lockMockPayment    sync.RWMutex
 }
@@ -159,6 +175,46 @@ func (mock *BookingUsecaseMock) CreateCalls() []struct {
 	mock.lockCreate.RLock()
 	calls = mock.calls.Create
 	mock.lockCreate.RUnlock()
+	return calls
+}
+
+// GetETicket calls GetETicketFunc.
+func (mock *BookingUsecaseMock) GetETicket(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error) {
+	if mock.GetETicketFunc == nil {
+		panic("BookingUsecaseMock.GetETicketFunc: method is nil but BookingUsecase.GetETicket was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		UserID int64
+		Code   string
+	}{
+		Ctx:    ctx,
+		UserID: userID,
+		Code:   code,
+	}
+	mock.lockGetETicket.Lock()
+	mock.calls.GetETicket = append(mock.calls.GetETicket, callInfo)
+	mock.lockGetETicket.Unlock()
+	return mock.GetETicketFunc(ctx, userID, code)
+}
+
+// GetETicketCalls gets all the calls that were made to GetETicket.
+// Check the length with:
+//
+//	len(mockedBookingUsecase.GetETicketCalls())
+func (mock *BookingUsecaseMock) GetETicketCalls() []struct {
+	Ctx    context.Context
+	UserID int64
+	Code   string
+} {
+	var calls []struct {
+		Ctx    context.Context
+		UserID int64
+		Code   string
+	}
+	mock.lockGetETicket.RLock()
+	calls = mock.calls.GetETicket
+	mock.lockGetETicket.RUnlock()
 	return calls
 }
 

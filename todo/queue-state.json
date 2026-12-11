@@ -5,7 +5,8 @@
     "F4": 1,
     "F5": 1,
     "F6": 1,
-    "F7": 1
+    "F7": 1,
+    "F8": 1
   },
   "history": [
     {
@@ -52,6 +53,14 @@
     {
       "feature": "F7",
       "branch": "feat/f7-mock-payment",
+      "impl": "done",
+      "review": "pass",
+      "tests": "pass",
+      "landed": true
+    },
+    {
+      "feature": "F8",
+      "branch": "feat/f8-e-ticket-qr",
       "impl": "done",
       "review": "pass",
       "tests": "pass",

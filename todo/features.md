@@ -112,7 +112,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: add/extend `test/e2etest/` test for this feature's acceptance
     criteria; `make go-e2e-test` must pass (infra + `make run-all`).
 
-- [ ] **F8 — E-ticket with QR**
+- [x] **F8 — E-ticket with QR**
   - Issue the e-ticket only after payment status is `PAID`.
   - Return booking code/PNR, passenger names, and flight summary.
   - Generate a QR code that encodes the booking reference

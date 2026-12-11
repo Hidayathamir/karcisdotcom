@@ -74,5 +74,6 @@ func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Contr
 		bookings.Post("/:code/passengers", controllers.BookingController.AddPassengers)
 		bookings.Get("/:code/passengers", controllers.BookingController.ListPassengers)
 		bookings.Post("/:code/payment/mock", controllers.BookingController.MockPayment)
+		bookings.Get("/:code/ticket", controllers.BookingController.GetETicket)
 	}
 }
