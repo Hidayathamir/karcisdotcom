@@ -13,6 +13,8 @@ import (
 
 type BookingUsecase interface {
 	Create(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error)
+	AddPassengers(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error)
+	ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error)
 }
 
 var _ BookingUsecase = &BookingUsecaseImpl{}
@@ -21,8 +23,9 @@ type BookingUsecaseImpl struct {
 	Config *config.Config
 	DB     *gorm.DB
 
-	BookingRepository    repository.BookingRepository
-	FlightFareRepository repository.FlightFareRepository
+	BookingRepository          repository.BookingRepository
+	FlightFareRepository       repository.FlightFareRepository
+	BookingPassengerRepository repository.BookingPassengerRepository
 }
 
 func NewBookingUsecase(
@@ -30,11 +33,13 @@ func NewBookingUsecase(
 	DB *gorm.DB,
 	BookingRepository repository.BookingRepository,
 	FlightFareRepository repository.FlightFareRepository,
+	BookingPassengerRepository repository.BookingPassengerRepository,
 ) *BookingUsecaseImpl {
 	return &BookingUsecaseImpl{
-		Config:               Cfg,
-		DB:                   DB,
-		BookingRepository:    BookingRepository,
-		FlightFareRepository: FlightFareRepository,
+		Config:                     Cfg,
+		DB:                         DB,
+		BookingRepository:          BookingRepository,
+		FlightFareRepository:       FlightFareRepository,
+		BookingPassengerRepository: BookingPassengerRepository,
 	}
 }

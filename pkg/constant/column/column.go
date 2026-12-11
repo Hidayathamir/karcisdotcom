@@ -42,4 +42,10 @@ const (
 	HoldExpiresAt      Column = "hold_expires_at"
 	TotalPriceCents    Column = "total_price_cents"
 	PassengerCount     Column = "passenger_count"
+	BookingID          Column = "booking_id"
+	Type               Column = "type"
+	Title              Column = "title"
+	FirstName          Column = "first_name"
+	LastName           Column = "last_name"
+	IDNumber           Column = "id_number"
 )

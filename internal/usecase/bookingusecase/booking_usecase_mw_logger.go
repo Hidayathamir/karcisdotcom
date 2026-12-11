@@ -36,3 +36,36 @@ func (u *BookingUsecaseMwLogger) Create(ctx context.Context, req dto.CreateBooki
 
 	return res, err
 }
+
+func (u *BookingUsecaseMwLogger) AddPassengers(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.AddPassengers(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
+func (u *BookingUsecaseMwLogger) ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.ListPassengers(ctx, userID, code)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"user_id": userID,
+		"code":    code,
+		"res":     res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}

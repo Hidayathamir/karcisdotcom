@@ -20,8 +20,14 @@ var _ bookingusecase.BookingUsecase = &BookingUsecaseMock{}
 //
 //		// make and configure a mocked bookingusecase.BookingUsecase
 //		mockedBookingUsecase := &BookingUsecaseMock{
+//			AddPassengersFunc: func(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error) {
+//				panic("mock out the AddPassengers method")
+//			},
 //			CreateFunc: func(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error) {
 //				panic("mock out the Create method")
+//			},
+//			ListPassengersFunc: func(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
+//				panic("mock out the ListPassengers method")
 //			},
 //		}
 //
@@ -30,11 +36,24 @@ var _ bookingusecase.BookingUsecase = &BookingUsecaseMock{}
 //
 //	}
 type BookingUsecaseMock struct {
+	// AddPassengersFunc mocks the AddPassengers method.
+	AddPassengersFunc func(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error)
+
 	// CreateFunc mocks the Create method.
 	CreateFunc func(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error)
 
+	// ListPassengersFunc mocks the ListPassengers method.
+	ListPassengersFunc func(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error)
+
 	// calls tracks calls to the methods.
 	calls struct {
+		// AddPassengers holds details about calls to the AddPassengers method.
+		AddPassengers []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.AddBookingPassengersRequest
+		}
 		// Create holds details about calls to the Create method.
 		Create []struct {
 			// Ctx is the ctx argument value.
@@ -42,8 +61,55 @@ type BookingUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.CreateBookingRequest
 		}
+		// ListPassengers holds details about calls to the ListPassengers method.
+		ListPassengers []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID int64
+			// Code is the code argument value.
+			Code string
+		}
 	}
-	lockCreate sync.RWMutex
+	lockAddPassengers  sync.RWMutex
+	lockCreate         sync.RWMutex
+	lockListPassengers sync.RWMutex
+}
+
+// AddPassengers calls AddPassengersFunc.
+func (mock *BookingUsecaseMock) AddPassengers(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error) {
+	if mock.AddPassengersFunc == nil {
+		panic("BookingUsecaseMock.AddPassengersFunc: method is nil but BookingUsecase.AddPassengers was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.AddBookingPassengersRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockAddPassengers.Lock()
+	mock.calls.AddPassengers = append(mock.calls.AddPassengers, callInfo)
+	mock.lockAddPassengers.Unlock()
+	return mock.AddPassengersFunc(ctx, req)
+}
+
+// AddPassengersCalls gets all the calls that were made to AddPassengers.
+// Check the length with:
+//
+//	len(mockedBookingUsecase.AddPassengersCalls())
+func (mock *BookingUsecaseMock) AddPassengersCalls() []struct {
+	Ctx context.Context
+	Req dto.AddBookingPassengersRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.AddBookingPassengersRequest
+	}
+	mock.lockAddPassengers.RLock()
+	calls = mock.calls.AddPassengers
+	mock.lockAddPassengers.RUnlock()
+	return calls
 }
 
 // Create calls CreateFunc.
@@ -79,5 +145,45 @@ func (mock *BookingUsecaseMock) CreateCalls() []struct {
 	mock.lockCreate.RLock()
 	calls = mock.calls.Create
 	mock.lockCreate.RUnlock()
+	return calls
+}
+
+// ListPassengers calls ListPassengersFunc.
+func (mock *BookingUsecaseMock) ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
+	if mock.ListPassengersFunc == nil {
+		panic("BookingUsecaseMock.ListPassengersFunc: method is nil but BookingUsecase.ListPassengers was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		UserID int64
+		Code   string
+	}{
+		Ctx:    ctx,
+		UserID: userID,
+		Code:   code,
+	}
+	mock.lockListPassengers.Lock()
+	mock.calls.ListPassengers = append(mock.calls.ListPassengers, callInfo)
+	mock.lockListPassengers.Unlock()
+	return mock.ListPassengersFunc(ctx, userID, code)
+}
+
+// ListPassengersCalls gets all the calls that were made to ListPassengers.
+// Check the length with:
+//
+//	len(mockedBookingUsecase.ListPassengersCalls())
+func (mock *BookingUsecaseMock) ListPassengersCalls() []struct {
+	Ctx    context.Context
+	UserID int64
+	Code   string
+} {
+	var calls []struct {
+		Ctx    context.Context
+		UserID int64
+		Code   string
+	}
+	mock.lockListPassengers.RLock()
+	calls = mock.calls.ListPassengers
+	mock.lockListPassengers.RUnlock()
 	return calls
 }

@@ -37,7 +37,7 @@ func SetupUsecases(
 	flightUsecase = flightusecase.NewFlightUsecaseMwLogger(flightUsecase)
 
 	var bookingUsecase bookingusecase.BookingUsecase
-	bookingUsecase = bookingusecase.NewBookingUsecase(cfg, db, repositories.BookingRepository, repositories.FlightFareRepository)
+	bookingUsecase = bookingusecase.NewBookingUsecase(cfg, db, repositories.BookingRepository, repositories.FlightFareRepository, repositories.BookingPassengerRepository)
 	bookingUsecase = bookingusecase.NewBookingUsecaseMwLogger(bookingUsecase)
 
 	return &Usecases{

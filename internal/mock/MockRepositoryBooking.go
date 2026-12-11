@@ -27,6 +27,12 @@ var _ repository.BookingRepository = &BookingRepositoryMock{}
 //			FindByCodeFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string) error {
 //				panic("mock out the FindByCode method")
 //			},
+//			FindByCodeAndUserIDFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
+//				panic("mock out the FindByCodeAndUserID method")
+//			},
+//			FindByCodeAndUserIDForUpdateFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
+//				panic("mock out the FindByCodeAndUserIDForUpdate method")
+//			},
 //		}
 //
 //		// use mockedBookingRepository in code that requires repository.BookingRepository
@@ -39,6 +45,12 @@ type BookingRepositoryMock struct {
 
 	// FindByCodeFunc mocks the FindByCode method.
 	FindByCodeFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string) error
+
+	// FindByCodeAndUserIDFunc mocks the FindByCodeAndUserID method.
+	FindByCodeAndUserIDFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error
+
+	// FindByCodeAndUserIDForUpdateFunc mocks the FindByCodeAndUserIDForUpdate method.
+	FindByCodeAndUserIDForUpdateFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -62,9 +74,37 @@ type BookingRepositoryMock struct {
 			// Code is the code argument value.
 			Code string
 		}
+		// FindByCodeAndUserID holds details about calls to the FindByCodeAndUserID method.
+		FindByCodeAndUserID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Booking is the booking argument value.
+			Booking *entity.Booking
+			// Code is the code argument value.
+			Code string
+			// UserID is the userID argument value.
+			UserID int64
+		}
+		// FindByCodeAndUserIDForUpdate holds details about calls to the FindByCodeAndUserIDForUpdate method.
+		FindByCodeAndUserIDForUpdate []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Booking is the booking argument value.
+			Booking *entity.Booking
+			// Code is the code argument value.
+			Code string
+			// UserID is the userID argument value.
+			UserID int64
+		}
 	}
-	lockCreate     sync.RWMutex
-	lockFindByCode sync.RWMutex
+	lockCreate                       sync.RWMutex
+	lockFindByCode                   sync.RWMutex
+	lockFindByCodeAndUserID          sync.RWMutex
+	lockFindByCodeAndUserIDForUpdate sync.RWMutex
 }
 
 // Create calls CreateFunc.
@@ -148,5 +188,101 @@ func (mock *BookingRepositoryMock) FindByCodeCalls() []struct {
 	mock.lockFindByCode.RLock()
 	calls = mock.calls.FindByCode
 	mock.lockFindByCode.RUnlock()
+	return calls
+}
+
+// FindByCodeAndUserID calls FindByCodeAndUserIDFunc.
+func (mock *BookingRepositoryMock) FindByCodeAndUserID(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
+	if mock.FindByCodeAndUserIDFunc == nil {
+		panic("BookingRepositoryMock.FindByCodeAndUserIDFunc: method is nil but BookingRepository.FindByCodeAndUserID was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		Db      *gorm.DB
+		Booking *entity.Booking
+		Code    string
+		UserID  int64
+	}{
+		Ctx:     ctx,
+		Db:      db,
+		Booking: booking,
+		Code:    code,
+		UserID:  userID,
+	}
+	mock.lockFindByCodeAndUserID.Lock()
+	mock.calls.FindByCodeAndUserID = append(mock.calls.FindByCodeAndUserID, callInfo)
+	mock.lockFindByCodeAndUserID.Unlock()
+	return mock.FindByCodeAndUserIDFunc(ctx, db, booking, code, userID)
+}
+
+// FindByCodeAndUserIDCalls gets all the calls that were made to FindByCodeAndUserID.
+// Check the length with:
+//
+//	len(mockedBookingRepository.FindByCodeAndUserIDCalls())
+func (mock *BookingRepositoryMock) FindByCodeAndUserIDCalls() []struct {
+	Ctx     context.Context
+	Db      *gorm.DB
+	Booking *entity.Booking
+	Code    string
+	UserID  int64
+} {
+	var calls []struct {
+		Ctx     context.Context
+		Db      *gorm.DB
+		Booking *entity.Booking
+		Code    string
+		UserID  int64
+	}
+	mock.lockFindByCodeAndUserID.RLock()
+	calls = mock.calls.FindByCodeAndUserID
+	mock.lockFindByCodeAndUserID.RUnlock()
+	return calls
+}
+
+// FindByCodeAndUserIDForUpdate calls FindByCodeAndUserIDForUpdateFunc.
+func (mock *BookingRepositoryMock) FindByCodeAndUserIDForUpdate(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
+	if mock.FindByCodeAndUserIDForUpdateFunc == nil {
+		panic("BookingRepositoryMock.FindByCodeAndUserIDForUpdateFunc: method is nil but BookingRepository.FindByCodeAndUserIDForUpdate was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		Db      *gorm.DB
+		Booking *entity.Booking
+		Code    string
+		UserID  int64
+	}{
+		Ctx:     ctx,
+		Db:      db,
+		Booking: booking,
+		Code:    code,
+		UserID:  userID,
+	}
+	mock.lockFindByCodeAndUserIDForUpdate.Lock()
+	mock.calls.FindByCodeAndUserIDForUpdate = append(mock.calls.FindByCodeAndUserIDForUpdate, callInfo)
+	mock.lockFindByCodeAndUserIDForUpdate.Unlock()
+	return mock.FindByCodeAndUserIDForUpdateFunc(ctx, db, booking, code, userID)
+}
+
+// FindByCodeAndUserIDForUpdateCalls gets all the calls that were made to FindByCodeAndUserIDForUpdate.
+// Check the length with:
+//
+//	len(mockedBookingRepository.FindByCodeAndUserIDForUpdateCalls())
+func (mock *BookingRepositoryMock) FindByCodeAndUserIDForUpdateCalls() []struct {
+	Ctx     context.Context
+	Db      *gorm.DB
+	Booking *entity.Booking
+	Code    string
+	UserID  int64
+} {
+	var calls []struct {
+		Ctx     context.Context
+		Db      *gorm.DB
+		Booking *entity.Booking
+		Code    string
+		UserID  int64
+	}
+	mock.lockFindByCodeAndUserIDForUpdate.RLock()
+	calls = mock.calls.FindByCodeAndUserIDForUpdate
+	mock.lockFindByCodeAndUserIDForUpdate.RUnlock()
 	return calls
 }

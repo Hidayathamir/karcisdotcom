@@ -70,3 +70,80 @@ func (c *BookingController) Create(ctx *fiber.Ctx) error {
 
 	return response.Data(ctx, http.StatusOK, res)
 }
+
+// AddPassengers godoc
+//
+//	@Summary		Add passengers to a booking
+//	@Description	Append ADULT, CHILD or INFANT passengers to the caller's own booking. The whole append runs in one transaction; another user's code is a 404 and an append past the booked passenger count is a 409.
+//	@Tags			bookings
+//	@Produce		json
+//	@Param			code	path	string							true	"Booking Code"
+//	@Param			request	body	dto.AddBookingPassengersRequest	true	"Add Passengers Request"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.AddBookingPassengersResponse]
+//	@Failure		400	{object}	response.WebResponse[any]
+//	@Failure		404	{object}	response.WebResponse[any]
+//	@Failure		409	{object}	response.WebResponse[any]
+//	@Router			/api/bookings/{code}/passengers [post]
+func (c *BookingController) AddPassengers(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	userAuth := ctxuserauth.Get(ctx.UserContext())
+	if userAuth == nil {
+		err := errkit.SetCode(errors.New("unauthorized"), http.StatusUnauthorized)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).AddPassengers")
+	}
+
+	req := dto.AddBookingPassengersRequest{}
+	err := ctx.BodyParser(&req)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).AddPassengers")
+	}
+	// Owner and code come from the token and the path, never the body.
+	req.UserID = userAuth.ID
+	req.Code = ctx.Params("code")
+
+	res, err := c.Usecase.AddPassengers(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).AddPassengers")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}
+
+// ListPassengers godoc
+//
+//	@Summary		List passengers of a booking
+//	@Description	List the passengers stored on the caller's own booking in insertion order. Another user's code is a 404.
+//	@Tags			bookings
+//	@Produce		json
+//	@Param			code	path	string	true	"Booking Code"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.ListBookingPassengersResponse]
+//	@Failure		400	{object}	response.WebResponse[any]
+//	@Failure		404	{object}	response.WebResponse[any]
+//	@Router			/api/bookings/{code}/passengers [get]
+func (c *BookingController) ListPassengers(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	userAuth := ctxuserauth.Get(ctx.UserContext())
+	if userAuth == nil {
+		err := errkit.SetCode(errors.New("unauthorized"), http.StatusUnauthorized)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).ListPassengers")
+	}
+
+	res, err := c.Usecase.ListPassengers(ctx.UserContext(), userAuth.ID, ctx.Params("code"))
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*BookingController).ListPassengers")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}

@@ -115,6 +115,107 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 	return res, nil
 }
 
+var (
+	errPassengerOverCapacity = errors.New("passenger count exceeds the booked passenger count")
+	errBookingHoldExpired    = errors.New("booking hold has expired")
+)
+
+// AddPassengers appends passengers to the owner's booking. The booking row
+// is locked (SELECT ... FOR UPDATE) before the capacity check, so two
+// concurrent appends serialize instead of both passing the count check and
+// overrunning the booked count. Another user's code is a 404, a lapsed hold
+// or an over-capacity append is a 409, and a partial append never commits.
+// F7 additionally requires an exact roster match before payment.
+func (u *BookingUsecaseImpl) AddPassengers(ctx context.Context, req dto.AddBookingPassengersRequest) (dto.AddBookingPassengersResponse, error) {
+	normalized := req
+	normalized.Code = strings.TrimSpace(req.Code)
+	for i := range normalized.Passengers {
+		normalized.Passengers[i].Type = strings.ToUpper(strings.TrimSpace(req.Passengers[i].Type))
+		normalized.Passengers[i].Title = strings.ToUpper(strings.TrimSpace(req.Passengers[i].Title))
+		normalized.Passengers[i].FirstName = strings.TrimSpace(req.Passengers[i].FirstName)
+		normalized.Passengers[i].LastName = strings.TrimSpace(req.Passengers[i].LastName)
+		normalized.Passengers[i].IDNumber = strings.TrimSpace(req.Passengers[i].IDNumber)
+	}
+	if err := validatorkit.Validate.Struct(&normalized); err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.AddBookingPassengersResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
+	}
+	req = normalized
+
+	booking := entity.Booking{}
+	rows := entity.BookingPassengerList{}
+	err := u.DB.Transaction(func(tx *gorm.DB) error {
+		if err := u.BookingRepository.FindByCodeAndUserIDForUpdate(ctx, tx, &booking, req.Code, req.UserID); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
+		}
+		if !time.Now().UTC().Before(booking.HoldExpiresAt) {
+			err := errkit.SetCode(errBookingHoldExpired, http.StatusConflict)
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
+		}
+
+		var count int64
+		if err := u.BookingPassengerRepository.CountByBookingID(ctx, tx, &count, booking.ID); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
+		}
+		if count+int64(len(req.Passengers)) > int64(booking.PassengerCount) {
+			err := errkit.SetCode(errPassengerOverCapacity, http.StatusConflict)
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
+		}
+
+		rows = make(entity.BookingPassengerList, 0, len(req.Passengers))
+		for _, p := range req.Passengers {
+			rows = append(rows, entity.BookingPassenger{
+				BookingID: booking.ID,
+				Type:      entity.PassengerType(p.Type),
+				Title:     p.Title,
+				FirstName: p.FirstName,
+				LastName:  p.LastName,
+				IDNumber:  p.IDNumber,
+			})
+		}
+		if err := u.BookingPassengerRepository.CreateBatch(ctx, tx, &rows); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
+		}
+		// Re-read under the row lock so the response always carries the full
+		// roster, including passengers appended by earlier calls.
+		rows = entity.BookingPassengerList{}
+		if err := u.BookingPassengerRepository.ListByBookingID(ctx, tx, &rows, booking.ID); err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
+		}
+		return nil
+	})
+	if err != nil {
+		return dto.AddBookingPassengersResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
+	}
+
+	list := dto.ListBookingPassengersResponse{}
+	converter.EntityBookingPassengerListToDtoListBookingPassengersResponse(booking.Code, booking.PassengerCount, rows, &list)
+	return dto.AddBookingPassengersResponse(list), nil
+}
+
+// ListPassengers returns the owner's roster for one booking. Another user's
+// code is a 404, indistinguishable from a missing booking.
+func (u *BookingUsecaseImpl) ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
+	if strings.TrimSpace(code) == "" || userID < 1 {
+		err := errkit.SetCode(errors.New("invalid booking code or user"), http.StatusBadRequest)
+		return dto.ListBookingPassengersResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).ListPassengers")
+	}
+
+	booking := entity.Booking{}
+	if err := u.BookingRepository.FindByCodeAndUserID(ctx, u.DB, &booking, code, userID); err != nil {
+		return dto.ListBookingPassengersResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).ListPassengers")
+	}
+
+	rows := entity.BookingPassengerList{}
+	if err := u.BookingPassengerRepository.ListByBookingID(ctx, u.DB, &rows, booking.ID); err != nil {
+		return dto.ListBookingPassengersResponse{}, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).ListPassengers")
+	}
+
+	res := dto.ListBookingPassengersResponse{}
+	converter.EntityBookingPassengerListToDtoListBookingPassengersResponse(booking.Code, booking.PassengerCount, rows, &res)
+	return res, nil
+}
+
 // generateBookingCode returns a short uppercase hex code. The unique index
 // on bookings.code is the backstop: a collision fails the insert loudly
 // instead of silently overwriting another booking.

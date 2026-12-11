@@ -96,7 +96,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: add/extend `test/e2etest/` test for this feature's acceptance
     criteria; `make go-e2e-test` must pass (infra + `make run-all`).
 
-- [ ] **F6 — Passenger details**
+- [x] **F6 — Passenger details**
   - Add `POST /api/bookings/{code}/passengers` and a list endpoint.
   - Support adult, child, and infant passenger types with validation.
   - Reject payment when passenger count does not match the booking.

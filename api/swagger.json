@@ -59,6 +59,111 @@
                 }
             }
         },
+        "/api/bookings/{code}/passengers": {
+            "get": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "List the passengers stored on the caller's own booking in insertion order. Another user's code is a 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookings"
+                ],
+                "summary": "List passengers of a booking",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking Code",
+                        "name": "code",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_ListBookingPassengersResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "Append ADULT, CHILD or INFANT passengers to the caller's own booking. The whole append runs in one transaction; another user's code is a 404 and an append past the booked passenger count is a 409.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookings"
+                ],
+                "summary": "Add passengers to a booking",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking Code",
+                        "name": "code",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Add Passengers Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.AddBookingPassengersRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_AddBookingPassengersResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/api/flights/search": {
             "get": {
                 "description": "Search priced flight schedules for a route, departure date (and optional return date), passenger count and cabin class. Supports one-way and round-trip search, sort by price, duration or departure time, and pagination. Unknown routes return an empty list.",
@@ -368,6 +473,105 @@
         }
     },
     "definitions": {
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.AddBookingPassengersRequest": {
+            "type": "object",
+            "required": [
+                "passengers"
+            ],
+            "properties": {
+                "passengers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.BookingPassengerRequest"
+                    }
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.AddBookingPassengersResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "passenger_count": {
+                    "type": "integer"
+                },
+                "passengers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.BookingPassengerResponse"
+                    }
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.BookingPassengerRequest": {
+            "type": "object",
+            "required": [
+                "first_name",
+                "last_name",
+                "title",
+                "type"
+            ],
+            "properties": {
+                "first_name": {
+                    "type": "string"
+                },
+                "id_number": {
+                    "type": "string"
+                },
+                "last_name": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string",
+                    "enum": [
+                        "MR",
+                        "MRS",
+                        "MS",
+                        "MISS",
+                        "DR"
+                    ]
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "ADULT",
+                        "CHILD",
+                        "INFANT"
+                    ]
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.BookingPassengerResponse": {
+            "type": "object",
+            "properties": {
+                "booking_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "first_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "id_number": {
+                    "type": "string"
+                },
+                "last_name": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_Hidayathamir_karcisdotcom_internal_dto.CreateBookingRequest": {
             "type": "object",
             "required": [
@@ -651,6 +855,23 @@
                 }
             }
         },
+        "github_com_Hidayathamir_karcisdotcom_internal_dto.ListBookingPassengersResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "passenger_count": {
+                    "type": "integer"
+                },
+                "passengers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.BookingPassengerResponse"
+                    }
+                }
+            }
+        },
         "github_com_Hidayathamir_karcisdotcom_internal_dto.LoginUserRequest": {
             "type": "object",
             "required": [
@@ -815,6 +1036,23 @@
                 }
             }
         },
+        "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_AddBookingPassengersResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.AddBookingPassengersResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
         "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_CreateBookingResponse": {
             "type": "object",
             "properties": {
@@ -854,6 +1092,23 @@
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.FlightSearchResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
+        "github_com_Hidayathamir_karcisdotcom_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_karcisdotcom_internal_dto_ListBookingPassengersResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_karcisdotcom_internal_dto.ListBookingPassengersResponse"
                 },
                 "error_detail": {
                     "type": "string"

@@ -9,4 +9,5 @@ const (
 	FlightSchedule     = "flight_schedules"
 	FareClass          = "fare_classes"
 	Booking            = "bookings"
+	BookingPassenger   = "booking_passengers"
 )
