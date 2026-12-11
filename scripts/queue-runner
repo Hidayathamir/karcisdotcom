@@ -326,8 +326,14 @@ def verify_branch(feature_id, branch, result, base_head, no_push):
     dirty = [l for l in git("status", "--porcelain").stdout.splitlines() if l.strip() and not l.startswith("?? logs/")]
     if dirty:
         return False, f"working tree dirty after session ({len(dirty)} entr{'y' if len(dirty) == 1 else 'ies'})"
-    if not no_push and count_ahead("origin/main", "main") != 0:
-        return False, "main not pushed (ahead of origin/main); session push missing or failed"
+    if not no_push:
+        # Session pushes via SSH URL, which never updates local origin/main.
+        # Compare against the remote itself, not the stale tracking ref.
+        head = git("rev-parse", "main").stdout.strip()
+        r = git("ls-remote", "git@github.com:Hidayathamir/karcisdotcom.git", "refs/heads/main")
+        remote_line = r.stdout.split()[0] if r.returncode == 0 and r.stdout.split() else ""
+        if r.returncode != 0 or remote_line != head:
+            return False, f"main not pushed (remote main={remote_line[:12] or '?'}, local={head[:12]}); session push missing or failed"
     return True, "ok"
 
 
