@@ -18,6 +18,11 @@ Flow per feature (no human in the loop, never asks the user):
   5. Failure at any step: queue stops, branch is kept, reason is logged.
      Rerunning resumes the same feature on its existing branch.
 
+State ownership: the session updates todo/queue-state.json and commits
+it (inside the feature commit, or a state-only chore(queue) commit on
+failure). The runner never writes repo files, so its writes cannot
+dirty the tree it verifies.
+
 Project boundary: sessions get location=<this repo> and an edit-deny for
 ../* ; board + prompt forbid outside access. Reviewer is a subagent inside
 the implementer session, not a separate session and not the user.
@@ -208,7 +213,7 @@ def recover_done_branches():
     return True
 
 
-def run_feature(feature_id, branch, resume, args):
+def run_feature(feature_id, branch, resume, args, attempt):
     title = feature_title(feature_id)
     log(f"start {feature_id}: {title} on {branch}{' (resume)' if resume else ''}")
 
@@ -229,7 +234,7 @@ def run_feature(feature_id, branch, resume, args):
     prompt = (
         "go implement the next feature.\n\n"
         f"The feature board (todo/features.md) is the source of truth. "
-        f"The next unchecked feature is {feature_id} ({title}). "
+        f"The next unchecked feature is {feature_id} ({title}), attempt {attempt}. "
         f"You are on branch {branch} in this project. "
         "Rules: work ONLY inside this project directory — never read or write "
         "files outside it, and never ask the user anything; if blocked, stop "
@@ -237,13 +242,24 @@ def run_feature(feature_id, branch, resume, args):
         "AGENTS.md exactly: implement only this one feature, add/extend e2e "
         "tests in test/e2etest/ for its acceptance criteria, and make "
         "go-test, check-rules and go-e2e-test (infra + make run-all) pass.\n"
+        "State: you own todo/queue-state.json. Read it first, preserve all "
+        "other entries, set attempts[f\"" + feature_id + "\"]=" + str(attempt) + ", "
+        "and append your history entry (below) before committing. Never "
+        "leave it dirty. If you stop WITHOUT landing (review/test failure): "
+        "append {\"feature\":\"" + feature_id + "\",\"branch\":\"" + branch + "\"," \
+        "\"impl\":\"failed\",\"landed\":false,\"reason\":\"<why>\"} and commit ONLY "
+        "todo/queue-state.json on this branch (chore(queue): record attempt), "
+        "then stop.\n"
         "Review: before committing, spawn a reviewer subagent (general) to "
         "review your full diff (git status, git diff, and new files) against "
         f"this feature's acceptance criteria and AGENTS.md. Fix every finding "
         "it raises, then have it re-review. Max 2 review rounds; if it still "
         "fails, do not commit — stop and report the findings.\n"
         "Finish (only after review PASS): tick the box for "
-        f"{feature_id} in todo/features.md and make exactly ONE commit on "
+        f"{feature_id} in todo/features.md, append your success history entry "
+        "{\"feature\":\"" + feature_id + "\",\"impl\":\"done\",\"review\":\"pass\"," \
+        "\"tests\":\"pass\",\"landed\":true} to todo/queue-state.json, and make "
+        f"exactly ONE commit on "
         "this branch. Then land it yourself, in this order: checkout main; "
         f"merge --ff-only {branch}; push main to "
         "git@github.com:Hidayathamir/karcisdotcom.git (SSH; the https "
@@ -253,12 +269,13 @@ def run_feature(feature_id, branch, resume, args):
         "amend the feature commit if needed, re-run checks) and retry the "
         "failed step. Max 3 fix attempts per failing step; after that stop "
         "and report the exact error. Never bypass hooks (--no-verify), "
-        "never force-push. Then stop."
+        "never force-push. If landing ultimately fails, amend the commit: "
+        "state entry landed:false + land_error, then stop. Then stop."
     )
     if resume:
         prompt += (
             f"\nNote: branch {branch} already existed (resume). States: "
-            "(a) not yet committed — continue implementing; "
+            "(a) only chore(queue) state commits so far — keep them, continue implementing; "
             f"(b) 1 reviewed+tested commit, not landed — land it as above; "
             f"(c) already landed on main — verify (tests + reviewer "
             "subagent) and stop without a new commit or merge."
@@ -288,7 +305,8 @@ def run_feature(feature_id, branch, resume, args):
 def verify_branch(feature_id, branch, result, base_head, no_push):
     """Landing gate after the session idles. Returns (ok, reason).
     Code quality is the reviewer subagent's job; this only proves the
-    session landed: on main, main = base + 1 commit, box ticked, clean
+    session landed: on main, exactly 1 feature commit since base
+    (state-only chore commits allowed), box ticked, clean
     tree, feature branch gone, pushed (unless --no-push)."""
     if result["outcome"] != "succeeded":
         return False, f"session outcome={result['outcome']}"
@@ -296,9 +314,13 @@ def verify_branch(feature_id, branch, result, base_head, no_push):
         return False, "board box not ticked"
     if cur_branch() != "main":
         return False, f"on branch {cur_branch()!r}, expected 'main' (session did not land {branch}?)"
-    ahead = count_ahead(base_head, "main")
-    if ahead != 1:
-        return False, f"expected main = base + 1 commit, found {ahead} (session did not land, or landed extra commits)"
+    commits = git("rev-list", "--reverse", f"{base_head}..main").stdout.split()
+    feature_commits = [
+        c for c in commits
+        if {f for f in git("diff-tree", "--no-commit-id", "--name-only", "-r", c).stdout.split() if f != "todo/queue-state.json"}
+    ]
+    if len(feature_commits) != 1 or not (1 <= len(commits) <= 5):
+        return False, f"expected exactly 1 feature commit on main since base, found {len(feature_commits)} (total {len(commits)} incl. state-only); session did not land cleanly"
     if branch in local_branches():
         return False, f"feature branch {branch} still exists (session did not delete it after landing)"
     dirty = [l for l in git("status", "--porcelain").stdout.splitlines() if l.strip() and not l.startswith("?? logs/")]
@@ -335,6 +357,7 @@ def cmd_dry_run(args):
     print(f"  model : {args.model or 'server default'}")
     print("  prompt: go implement the next feature. (next unchecked = " + fid + ")")
     print("  review: implementer spawns a reviewer subagent; max 2 rounds, then stop+report")
+    print("  state : session updates+commits todo/queue-state.json; runner never writes repo files")
     print(f"  wait  : until {fid} session and all children go idle (poll {args.poll}s)")
     print("  land  : session itself ff-merges to main + pushes main (SSH) + deletes branch; fixes hook errors in-session (max 3/step)" + (" — push check skipped (--no-push)" if args.no_push else ""))
     limit = f"{args.timeout}s" if args.timeout else "none"
@@ -397,22 +420,14 @@ def cmd_run(args):
                 return 1
         log(f"branch {branch} ready (resume={resume})")
 
-        state["attempts"][fid] = state["attempts"].get(fid, 0) + 1
-        save_state(state)
-
+        attempt = int(state["attempts"].get(fid, 0)) + 1  # session writes+commits state; runner stays read-only
         base_head = git("rev-parse", "main").stdout.strip()
-        result = run_feature(fid, branch, resume, args)
-        result.update({"feature": fid, "branch": branch, "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-        state["history"].append(result)
-        save_state(state)
+        result = run_feature(fid, branch, resume, args, attempt)
         runs += 1
 
         ok, reason = verify_branch(fid, branch, result, base_head, args.no_push)
-        result["landed"] = ok
-        result["land_reason"] = reason
-        save_state(state)
         if not ok:
-            log(f"stop: {fid} not landed — {reason}. Session reply tail logged in state history; branch kept ({branch} if still present); rerun the same command to resume")
+            log(f"stop: {fid} not landed — {reason}. See todo/queue-state.json history + logs/queue-runner.log; branch kept ({branch} if still present); rerun the same command to resume")
             return 1
         log(f"landed {fid}: session merged + pushed main (verified)")
 

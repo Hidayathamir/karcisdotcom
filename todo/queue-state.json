@@ -1,3 +1,18 @@
 {
-  "tasks": {}
+  "attempts": {
+    "F2": 1
+  },
+  "history": [
+    {
+      "id": "ses_d99d878e5ffeAapvqCqYrfge1I",
+      "outcome": "succeeded",
+      "pending": false,
+      "reply": "",
+      "feature": "F2",
+      "branch": "feat/f2-flight-catalog-schema-and-mock-seed",
+      "at": "2026-12-12T00:36:50",
+      "landed": true,
+      "land_reason": "landed ok (a2a01e2); runner dirty-check false alarm, fixed"
+    }
+  ]
 }

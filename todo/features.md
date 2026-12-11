@@ -26,6 +26,11 @@ No real flight provider, no real payment gateway, no hotels/trains.
   feature's acceptance criteria and `AGENTS.md`. Fix every finding, then
   have it re-review. Max 2 rounds; if it still fails, do not commit — stop
   and report the findings.
+- State: you own `todo/queue-state.json` — read it, preserve other
+  entries, set `attempts.<F>` to the attempt number in your prompt, and
+  append your history entry. Include it in your one feature commit. If
+  you stop without landing, commit ONLY that file on your branch
+  (`chore(queue): record <F> attempt`) with a `landed:false` entry.
 - Finish (only after review PASS): tick the box for this feature in this
   file and make exactly one Conventional Commit on your feature branch.
   Then land it yourself, in this order: checkout `main`; merge `--ff-only`
@@ -36,7 +41,8 @@ No real flight provider, no real payment gateway, no hotels/trains.
   the cause in-session (fix code/message, amend the feature commit if
   needed, re-run checks) and retry the failed step. Max 3 fix attempts
   per failing step; after that stop and report the exact error. Never
-  bypass hooks (`--no-verify`), never force-push.
+  bypass hooks (`--no-verify`), never force-push. If landing ultimately
+  fails, amend your commit: state entry `landed:false` + `land_error`.
 - Push URL: `git@github.com:Hidayathamir/karcisdotcom.git`.
 
 ## Features (dependency order)
