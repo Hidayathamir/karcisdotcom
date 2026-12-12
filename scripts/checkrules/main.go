@@ -38,11 +38,23 @@
 //     (cache/repository/messaging/search/storage) must be named after that
 //     interface, so `NotificationPublisher cache.NotificationPublisher` rather
 //     than `Publisher cache.NotificationPublisher`.
+//   - Comments: every comment carries the reason it exists, written as
+//     "The reason ... is because ...". Comments a tool reads instead of a
+//     person (//go:generate, //go:build, //nolint, swag "@tag") are exempt.
+//     Pre-existing violations are frozen in comments.baseline; the count per
+//     file may shrink but never grow.
+//   - Migration path: cmd/migrate -> pkg/migrate -> sql-migrate, Up only. No
+//     dbconfig.yml, no sql-migrate import outside pkg/migrate, and no
+//     new-migration, migrate-down, or migrate-status Makefile target.
+//   - Layer imports: inbound reaches a usecase, not outbound; usecase and
+//     outbound never reach inbound; outbound never reaches usecase.
 //
 // Run with `make check-rules`. Exits non-zero on any violation.
+// Re-freeze the comment baseline with `make comment-baseline`.
 package main
 
 import (
+	"flag"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -50,6 +62,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -69,7 +82,29 @@ type decoratorRule struct {
 	needsRetry bool                     // retry marker required in method bodies
 }
 
+// commentBaselinePath holds the frozen per-file comment counts.
+const commentBaselinePath = "scripts/checkrules/comments.baseline"
+
+// commentPrefix is the only shape a prose comment may take.
+const commentPrefix = "The reason "
+
+// commentDirective matches a comment a tool reads instead of a reader:
+// //go:generate, //go:build, //nolint, and swag's "//\t@tag" lines.
+var commentDirective = regexp.MustCompile(`^(?:go:|go\s|nolint\b|@)`)
+
 func main() {
+	writeBaseline := flag.Bool("write-comment-baseline", false, "re-freeze "+commentBaselinePath+" and skip the check")
+	flag.Parse()
+
+	if *writeBaseline {
+		if err := writeCommentBaseline(); err != nil {
+			fmt.Fprintln(os.Stderr, "❌ "+err.Error())
+			os.Exit(1)
+		}
+		fmt.Println("✅ comment baseline re-frozen")
+		return
+	}
+
 	var violations []string
 	violations = append(violations, checkDecorators()...)
 	violations = append(violations, checkUsecaseImplFiles()...)
@@ -82,6 +117,9 @@ func main() {
 	violations = append(violations, checkStructFieldNames()...)
 	violations = append(violations, checkDIContainers()...)
 	violations = append(violations, checkErrorWrapping()...)
+	violations = append(violations, checkComments()...)
+	violations = append(violations, checkMigrationPath()...)
+	violations = append(violations, checkLayerImports()...)
 
 	if len(violations) > 0 {
 		fmt.Fprintln(os.Stderr, "❌ check-rules failed:")
@@ -1055,6 +1093,290 @@ func checkDIContainers() []string {
 	})
 	if err != nil {
 		violations = append(violations, fmt.Sprintf("walk %s: %v", dir, err))
+	}
+	return violations
+}
+
+// commentText strips the comment marker and surrounding space from one comment.
+func commentText(c *ast.Comment) string {
+	return strings.TrimSpace(strings.TrimPrefix(c.Text, "//"))
+}
+
+// commentGroupIsApproved reports whether a comment group is a tool directive or
+// carries the approved reason prefix. A group counts once, not once per line.
+func commentGroupIsApproved(group *ast.CommentGroup) bool {
+	for _, c := range group.List {
+		if commentDirective.MatchString(commentText(c)) {
+			return true
+		}
+	}
+	return strings.HasPrefix(commentText(group.List[0]), commentPrefix)
+}
+
+// commentCounts maps each file to the number of its comment groups that carry
+// no reason. Generated mocks are exempt.
+func commentCounts() (map[string]int, error) {
+	counts := map[string]int{}
+
+	for _, root := range []string{"internal", "pkg", "cmd"} {
+		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				if d.Name() == "mock" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(path, ".go") {
+				return nil
+			}
+
+			fset := token.NewFileSet()
+			file, perr := parser.ParseFile(fset, path, nil, parser.ParseComments)
+			if perr != nil {
+				return fmt.Errorf("parse %s: %w", path, perr)
+			}
+			for _, group := range file.Comments {
+				if commentGroupIsApproved(group) {
+					continue
+				}
+				counts[path]++
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return counts, nil
+}
+
+// checkComments enforces the reason prefix. The baseline is the debt ledger: a
+// file fails when its count grows past its frozen number, or when a frozen
+// number is left behind by a file that was cleaned. Re-freeze with
+// `make comment-baseline` after editing comments.
+func checkComments() []string {
+	counts, err := commentCounts()
+	if err != nil {
+		return []string{err.Error()}
+	}
+
+	baseline, err := readCommentBaseline()
+	if err != nil {
+		return []string{err.Error()}
+	}
+
+	paths := make([]string, 0, len(counts)+len(baseline))
+	seen := map[string]bool{}
+	for path := range counts {
+		if !seen[path] {
+			seen[path] = true
+			paths = append(paths, path)
+		}
+	}
+	for path := range baseline {
+		if !seen[path] {
+			seen[path] = true
+			paths = append(paths, path)
+		}
+	}
+	sort.Strings(paths)
+
+	var violations []string
+	for _, path := range paths {
+		frozen, current := baseline[path], counts[path]
+		if current == frozen {
+			continue
+		}
+		if current > frozen {
+			violations = append(violations, fmt.Sprintf(
+				"%s: %d comments without %q (baseline %d)", path, current, commentPrefix, frozen))
+			continue
+		}
+		violations = append(violations, fmt.Sprintf(
+			"%s: %d comments without %q (baseline %d) - re-freeze with make comment-baseline",
+			path, current, commentPrefix, frozen))
+	}
+	sort.Strings(violations)
+	return violations
+}
+
+func readCommentBaseline() (map[string]int, error) {
+	baseline := map[string]int{}
+
+	data, err := os.ReadFile(commentBaselinePath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return baseline, nil
+		}
+		return nil, fmt.Errorf("read %s: %w", commentBaselinePath, err)
+	}
+
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			return nil, fmt.Errorf("bad line in %s: %q", commentBaselinePath, line)
+		}
+		n, cerr := strconv.Atoi(fields[1])
+		if cerr != nil {
+			return nil, fmt.Errorf("bad count in %s: %q", commentBaselinePath, line)
+		}
+		baseline[fields[0]] = n
+	}
+	return baseline, nil
+}
+
+func writeCommentBaseline() error {
+	counts, err := commentCounts()
+	if err != nil {
+		return err
+	}
+
+	paths := make([]string, 0, len(counts))
+	for path, n := range counts {
+		if n > 0 {
+			paths = append(paths, path)
+		}
+	}
+	sort.Strings(paths)
+
+	var buf strings.Builder
+	buf.WriteString("# Frozen debt: <path> <comment groups without the reason prefix>.\n")
+	buf.WriteString("# Regenerate with: make comment-baseline\n")
+	for _, path := range paths {
+		fmt.Fprintf(&buf, "%s %d\n", path, counts[path])
+	}
+	return os.WriteFile(commentBaselinePath, []byte(buf.String()), 0o644)
+}
+
+// sqlMigrateImport is the only library allowed to run migrations.
+const sqlMigrateImport = "github.com/rubenv/sql-migrate"
+
+// checkMigrationPath enforces the single migration path: cmd/migrate ->
+// pkg/migrate -> sql-migrate, Up only. Credentials come from settings/config.json,
+// so there is no dbconfig.yml, no sql-migrate CLI, and no down or status target.
+func checkMigrationPath() []string {
+	var violations []string
+
+	if _, err := os.Stat("dbconfig.yml"); err == nil {
+		violations = append(violations,
+			"dbconfig.yml exists - pkg/migrate is the only migration path, and settings/config.json holds the credentials")
+	}
+
+	makefile, err := os.ReadFile("Makefile")
+	if err != nil {
+		violations = append(violations, fmt.Sprintf("read Makefile: %v", err))
+	} else {
+		for _, target := range []string{"new-migration", "migrate-down", "migrate-status"} {
+			if regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(target) + `:`).Match(makefile) {
+				violations = append(violations, fmt.Sprintf(
+					"Makefile declares %s - pkg/migrate applies Up only", target))
+			}
+		}
+	}
+
+	// sql-migrate stays behind pkg/migrate; no other file may import it.
+	for _, root := range []string{"cmd", "internal", "pkg", "scripts"} {
+		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") {
+				return nil
+			}
+			if strings.HasPrefix(path, "pkg"+string(filepath.Separator)+"migrate") {
+				return nil
+			}
+
+			fset := token.NewFileSet()
+			file, perr := parser.ParseFile(fset, path, nil, 0)
+			if perr != nil {
+				violations = append(violations, fmt.Sprintf("parse %s: %v", path, perr))
+				return nil
+			}
+			for _, imp := range file.Imports {
+				ipath, uerr := strconv.Unquote(imp.Path.Value)
+				if uerr != nil || ipath != sqlMigrateImport {
+					continue
+				}
+				violations = append(violations, fmt.Sprintf(
+					"%s imports %s outside pkg/migrate", path, sqlMigrateImport))
+			}
+			return nil
+		})
+		if err != nil {
+			violations = append(violations, fmt.Sprintf("walk %s: %v", root, err))
+		}
+	}
+	return violations
+}
+
+// layerImportRule is one forbidden edge between two layers.
+type layerImportRule struct {
+	root      string // directory that must not reach the other layer
+	forbidden string // first path segment under internal/ that is forbidden
+	why       string // human-readable direction
+}
+
+// layerImportRules encode the flow inbound -> usecase -> outbound. Nothing
+// reaches upward, and outbound stays unaware of both callers.
+var layerImportRules = []layerImportRule{
+	{root: "internal/inbound", forbidden: "outbound", why: "inbound reaches a usecase, not outbound"},
+	{root: "internal/usecase", forbidden: "inbound", why: "usecase must not know inbound"},
+	{root: "internal/outbound", forbidden: "inbound", why: "outbound must not know inbound"},
+	{root: "internal/outbound", forbidden: "usecase", why: "outbound must not know usecase"},
+}
+
+// internalLayerOf returns the first path segment under internal/, or an empty
+// string when the import sits outside internal/.
+func internalLayerOf(importPath string) string {
+	_, after, ok := strings.Cut(importPath, "/internal/")
+	if !ok {
+		return ""
+	}
+	return strings.SplitN(after, "/", 2)[0]
+}
+
+// checkLayerImports enforces the import direction between the layers.
+func checkLayerImports() []string {
+	var violations []string
+
+	for _, rule := range layerImportRules {
+		err := filepath.WalkDir(rule.root, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") {
+				return nil
+			}
+
+			fset := token.NewFileSet()
+			file, perr := parser.ParseFile(fset, path, nil, 0)
+			if perr != nil {
+				violations = append(violations, fmt.Sprintf("parse %s: %v", path, perr))
+				return nil
+			}
+
+			for _, imp := range file.Imports {
+				ipath, uerr := strconv.Unquote(imp.Path.Value)
+				if uerr != nil || internalLayerOf(ipath) != rule.forbidden {
+					continue
+				}
+				violations = append(violations, fmt.Sprintf(
+					"%s:%d imports %s - %s",
+					path, fset.Position(imp.Pos()).Line, ipath, rule.why))
+			}
+			return nil
+		})
+		if err != nil {
+			violations = append(violations, fmt.Sprintf("walk %s: %v", rule.root, err))
+		}
 	}
 	return violations
 }

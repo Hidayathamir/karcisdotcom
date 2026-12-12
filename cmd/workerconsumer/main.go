@@ -35,7 +35,7 @@ func main() {
 
 	usecases := dependency_injection.SetupUsecases(cfg, db, caches, messagings, repositories, emails)
 
-	consumers := dependency_injection.SetupConsumers(cfg, usecases, emails)
+	consumers := dependency_injection.SetupConsumers(cfg, usecases)
 
 	stopTraceProvider := telemetry.InitTraceProvider(cfg)
 	defer stopTraceProvider()

@@ -122,6 +122,22 @@ A container must not mix layers — e.g. no `Usecases` field in a `Consumers` st
 
 **Enforced** via `make check-rules` (`scripts/checkrules`): a container file declaring a struct field from a different layer fails.
 
+## Layer imports — inbound → usecase → outbound
+
+The flow runs one way. A layer may import the layer below it, never the layer above.
+
+| From | May import | Must not import |
+| :--- | :--- | :--- |
+| `internal/inbound/**` | `internal/usecase/**` | `internal/outbound/**` |
+| `internal/usecase/**` | `internal/outbound/**` | `internal/inbound/**` |
+| `internal/outbound/**` | — | `internal/inbound/**`, `internal/usecase/**` |
+
+`internal/dto`, `internal/entity`, `internal/config`, `internal/converter`, and `internal/provider` are shared and allowed everywhere. `internal/dependency_injection` wires all layers and is out of scope.
+
+A consumer that needs work done calls a usecase, not an outbound interface. `EmailConsumer` holds `userusecase.UserUsecase`; it does not hold `email.Sender`.
+
+**Enforced** via `make check-rules` (`scripts/checkrules`): an import that crosses one of those edges fails, with the file and line.
+
 ## Error wrapping — `errkit.AddFuncName`
 
 A handled error must be wrapped with `errkit.AddFuncName(err, "<call site>")` before it is returned, in the impl files of every layer: `internal/outbound/*`, `internal/usecase`, `internal/inbound`.
@@ -134,13 +150,15 @@ Bare propagation of an `err` identifier (e.g. the outer `return err` after a `DB
 
 Errors carry their HTTP status, a client-facing message, and the call site that produced them, all handled centrally by `pkg/errkit`. Non-retryable errors for Kafka are marked with `errkit.WrapNonRetryable` / read back with `errkit.IsNonRetryable` (see the `kafka-error-handling` skill → "Error Classification"). Details live in the `architecture` skill → "Error handling".
 
-## Comments — explain why, never what
+## Comments — every comment carries its reason
 
-- Comments are only for **why**: non-obvious intent, a tradeoff, a workaround, a subtle invariant.
-- Never restate what the code does — names and structure already do that. A "what" comment stales as code changes.
-- No obvious comments (`// increment i`), no section-header noise (`// === helpers ===`), no commented-out code.
-- Godoc on exported types/funcs/methods **is** allowed — it's API surface, not narration.
-- If body code needs a "why not obvious" note, keep it short and inline.
+The only approved prose form is **`The reason <X> is because <Y>`**. A comment group whose first line does not start with `The reason ` fails the check.
+
+- **Enforced** via `make check-rules` (`scripts/checkrules`): every comment group under `internal/`, `pkg/`, and `cmd/`. Generated mocks (`internal/mock/`) are exempt.
+- **Tool directives are exempt** — a tool reads them, not a reader: `//go:generate`, `//go:build`, `//nolint`, and swag's `//	@tag` lines.
+- **The baseline is the debt ledger.** Pre-existing violations are frozen per file in `scripts/checkrules/comments.baseline`. A file's count may shrink but never grow. After editing comments, run `make comment-baseline` to re-freeze.
+- Godoc is no longer an exemption: a doc comment that only restates the signature must be deleted, or rewritten into the reason form.
+- No section-header noise (`// === helpers ===`), no commented-out code. If the code needs no reason, it needs no comment.
 
 ---
 
@@ -198,6 +216,7 @@ make migrate   # cmd/migrate -> pkg/migrate -> sql-migrate (library), Up only
 - Config comes from `settings/config.json` (`database.*`) — the single source of truth for DB credentials.
 - `sql-migrate` is used as a **Go library** (`pkg/migrate/migrate.go`), not as a CLI. There is no `dbconfig.yml` and no `new-migration`/`migrate-up`/`migrate-down`/`migrate-status` target.
 - Migration files live in `db/migrations/`, named `<timestamp>_<name>.sql`, with `-- +migrate Up` / `-- +migrate Down` sections.
+- **Enforced** via `make check-rules` (`scripts/checkrules`): no `dbconfig.yml`, no `sql-migrate` import outside `pkg/migrate`, and no `new-migration`, `migrate-down`, or `migrate-status` Makefile target.
 - `make migrate` only applies **Up** (all pending). It cannot roll back or show status; use `psql` against the `gorp_migrations` table for that.
 
 ## Finding logs for one request

@@ -31,8 +31,8 @@ type Consumers struct {
 	EmailConsumer *messaging.EmailConsumer
 }
 
-func SetupConsumers(cfg *config.Config, usecases *Usecases, emails *Emails) *Consumers {
-	emailConsumer := messaging.NewEmailConsumer(emails.Sender)
+func SetupConsumers(cfg *config.Config, usecases *Usecases) *Consumers {
+	emailConsumer := messaging.NewEmailConsumer(usecases.UserUsecase)
 
 	return &Consumers{
 		EmailConsumer: emailConsumer,
