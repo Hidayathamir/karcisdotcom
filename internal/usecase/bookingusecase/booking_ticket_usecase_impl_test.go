@@ -113,7 +113,7 @@ func TestGetETicket_UnpaidBookingIsConflict(t *testing.T) {
 				*booking = row
 				return nil
 			}
-			// The reason A rejected ticket must never reach the roster read
+			// The reason a rejected ticket must never reach the roster read is because the PAID gate runs before passenger loading
 			passengerRepo.ListByBookingIDFunc = func(ctx context.Context, db *gorm.DB, rows *entity.BookingPassengerList, bookingID int64) error {
 				t.Fatal("must not list passengers for an unpaid ticket")
 				return nil

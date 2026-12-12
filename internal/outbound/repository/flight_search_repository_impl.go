@@ -33,7 +33,7 @@ const (
 // price|duration|departure; the ORDER BY fragment is built from column
 // constants, never from raw input.
 func (r *FlightSearchRepositoryImpl) Search(ctx context.Context, db *gorm.DB, rows *entity.FlightScheduleFareList, count *int64, originCode, destinationCode string, date time.Time, cabinClass, sort string, passengers, page, size int) error {
-	// The reason Keep the caller's offset: [from, to) is that local calendar day
+	// The reason [from, to) keeps the caller's offset is because it must cover that local calendar day
 	from := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, date.Location())
 	to := from.AddDate(0, 0, 1)
 
@@ -52,7 +52,7 @@ func (r *FlightSearchRepositoryImpl) Search(ctx context.Context, db *gorm.DB, ro
 		Where(schedules+"."+column.DepartureAt.Str()+" >= ?", from).
 		Where(schedules+"."+column.DepartureAt.Str()+" < ?", to).
 		Where(fares+"."+column.CabinClass.Str()+" = ?", cabinClass).
-		// The reason A fare that cannot seat the whole party is not offered
+		// The reason under-seated fares are filtered out is because a fare that cannot seat the whole party must not be offered
 		Where(fares+"."+column.SeatsLeft.Str()+" >= ?", passengers).
 		Where(schedules + "." + column.DeletedAt.Str() + " IS NULL").
 		Where(fares + "." + column.DeletedAt.Str() + " IS NULL")

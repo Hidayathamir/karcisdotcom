@@ -104,7 +104,7 @@ func (c *BookingController) AddPassengers(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).AddPassengers")
 	}
-	// The reason Owner and code come from the token and the path, never the body
+	// The reason owner and code come from the token and the path is because the body is client-controlled and must never name another user's booking
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
@@ -215,7 +215,7 @@ func (c *BookingController) MockPayment(ctx *fiber.Ctx) error {
 			return errkit.AddFuncName(err, "http.(*BookingController).MockPayment")
 		}
 	}
-	// The reason Owner and code come from the token and the path, never the body
+	// The reason owner and code come from the token and the path is because the body is client-controlled and must never name another user's booking
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
@@ -349,7 +349,7 @@ func (c *BookingController) CancelBooking(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).CancelBooking")
 	}
-	// The reason Owner and code come from the token and the path, never the body
+	// The reason owner and code come from the token and the path is because the body is client-controlled and must never name another user's booking
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
