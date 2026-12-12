@@ -7,6 +7,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// PassengerType is the age class stored on a booking passenger row.
+// F6 only records the declared type; no payment gate reads it yet.
 type PassengerType string
 
 const (

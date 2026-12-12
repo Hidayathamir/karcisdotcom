@@ -37,6 +37,8 @@ func EntityBookingToDtoCancelBookingResponse(booking entity.Booking, res *dto.Ca
 	}
 }
 
+// EntityBookingToDtoCreateBookingResponse maps the persisted booking,
+// including its fare snapshot, to the create response.
 func EntityBookingToDtoCreateBookingResponse(booking entity.Booking, res *dto.CreateBookingResponse) {
 	res.Code = booking.Code
 	res.UserID = booking.UserID

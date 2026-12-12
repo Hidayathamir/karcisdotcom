@@ -19,6 +19,8 @@ func (r *BookingPassengerRepositoryImpl) CreateBatch(ctx context.Context, db *go
 	return nil
 }
 
+// ListByBookingID returns the roster in insertion order, which is how the
+// caller appended it.
 func (r *BookingPassengerRepositoryImpl) ListByBookingID(ctx context.Context, db *gorm.DB, rows *entity.BookingPassengerList, bookingID int64) error {
 	query, arg := column.BookingID.Eq(bookingID)
 	err := db.WithContext(ctx).Where(query, arg).Order(column.ID.Str()).Find(rows).Error

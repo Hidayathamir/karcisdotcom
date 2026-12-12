@@ -123,6 +123,9 @@ func (u *FlightUsecaseImpl) SearchFlights(ctx context.Context, req dto.FlightSea
 	return res, nil
 }
 
+// GetFare returns the fare detail for one schedule. An unknown schedule or
+// fare is a 404 from the repository; an invalid date, passenger count or
+// cabin is a 400. Totals always equal (base+taxes+fees) x passengers.
 func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error) {
 	normalized := req
 	normalized.CabinClass = strings.ToUpper(strings.TrimSpace(req.CabinClass))
@@ -214,6 +217,8 @@ func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareReque
 	return res, nil
 }
 
+// searchLeg runs one repository search and maps rows to DTOs. An empty
+// result is a valid empty page, not an error.
 func (u *FlightUsecaseImpl) searchLeg(ctx context.Context, origin, destination string, date time.Time, cabinClass, sort string, passengers, page, size int) ([]dto.FlightSearchItem, int64, error) {
 	rows := entity.FlightScheduleFareList{}
 	var total int64

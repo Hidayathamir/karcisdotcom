@@ -12,6 +12,8 @@ type MockPaymentRequest struct {
 	Result string `json:"result" validate:"omitempty,oneof=SUCCESS FAILED"`
 }
 
+// MockPaymentResponse is the mock payment outcome for one booking. AmountCents
+// is the booking snapshot total; PaidAt is set only on PAID.
 type MockPaymentResponse struct {
 	Code               string     `json:"code"`
 	Status             string     `json:"status"`

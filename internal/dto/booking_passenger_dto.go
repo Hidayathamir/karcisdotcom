@@ -19,6 +19,7 @@ type BookingPassengerRequest struct {
 	IDNumber  string `json:"id_number"  validate:"omitempty"`
 }
 
+// BookingPassengerResponse is one stored passenger row.
 type BookingPassengerResponse struct {
 	ID        int64     `json:"id"`
 	BookingID int64     `json:"booking_id"`
@@ -30,12 +31,15 @@ type BookingPassengerResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// AddBookingPassengersResponse echoes the booking and every passenger now
+// stored on it, so the client sees the full roster after the append.
 type AddBookingPassengersResponse struct {
 	Code           string                     `json:"code"`
 	PassengerCount int                        `json:"passenger_count"`
 	Passengers     []BookingPassengerResponse `json:"passengers"`
 }
 
+// ListBookingPassengersResponse is the roster for one booking.
 type ListBookingPassengersResponse struct {
 	Code           string                     `json:"code"`
 	PassengerCount int                        `json:"passenger_count"`

@@ -191,6 +191,8 @@ func (u *BookingUsecaseImpl) AddPassengers(ctx context.Context, req dto.AddBooki
 	return dto.AddBookingPassengersResponse(list), nil
 }
 
+// ListPassengers returns the owner's roster for one booking. Another user's
+// code is a 404, indistinguishable from a missing booking.
 func (u *BookingUsecaseImpl) ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
 	if strings.TrimSpace(code) == "" || userID < 1 {
 		err := errkit.SetCode(errors.New("invalid booking code or user"), http.StatusBadRequest)
@@ -214,8 +216,8 @@ func (u *BookingUsecaseImpl) ListPassengers(ctx context.Context, userID int64, c
 
 var errTicketNotPaid = errors.New("e-ticket is available only after payment succeeds")
 
-// The reason GetETicket returns the owner's e-ticket, issued only once the mock payment is because
-// settled. The PAID gate checks both lifecycles, so a FAILED attempt, an
+// GetETicket returns the owner's e-ticket, issued only once the mock payment
+// is settled. The PAID gate checks both lifecycles, so a FAILED attempt, an
 // unpaid hold, or a booking whose status drifted away from PAID never leaks a
 // ticket or QR payload. Another user's code is a 404, indistinguishable from
 // a missing booking. The read needs no transaction: nothing is mutated, and
@@ -328,6 +330,9 @@ func (u *BookingUsecaseImpl) MockPayment(ctx context.Context, req dto.MockPaymen
 	return res, nil
 }
 
+// generateBookingCode returns a short uppercase hex code. The unique index
+// on bookings.code is the backstop: a collision fails the insert loudly
+// instead of silently overwriting another booking.
 func generateBookingCode() (string, error) {
 	buf := make([]byte, bookingCodeLength/2)
 	_, err := rand.Read(buf)
@@ -342,6 +347,8 @@ const (
 	defaultOrderSize = 20
 )
 
+// totalPages is the ceiling page count for a paged total; a zero total has
+// zero pages.
 func totalPages(total, size int64) int64 {
 	if total == 0 || size == 0 {
 		return 0
@@ -392,6 +399,9 @@ func (u *BookingUsecaseImpl) ListOrders(ctx context.Context, req dto.ListOrdersR
 	return res, nil
 }
 
+// GetOrder returns one owned order with its roster, payment state, and
+// ticket status. Another user's code is a 404, indistinguishable from a
+// missing order.
 func (u *BookingUsecaseImpl) GetOrder(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error) {
 	if strings.TrimSpace(code) == "" || userID < 1 {
 		err := errkit.SetCode(errors.New("invalid booking code or user"), http.StatusBadRequest)
@@ -415,6 +425,14 @@ func (u *BookingUsecaseImpl) GetOrder(ctx context.Context, userID int64, code st
 
 var errBookingAlreadyCancelled = errors.New("booking has already been cancelled")
 
+// CancelBooking cancels the owner's booking, with a mock refund when the
+// booking was paid. The booking row is locked (SELECT ... FOR UPDATE) so a
+// concurrent cancel/pay serializes: a second cancel returns 409 instead of
+// double-refunding. An unpaid booking becomes CANCELLED; a PAID booking
+// becomes REFUNDED with the full snapshot total as the mock refund amount
+// (REFUND_PENDING is the transient lifecycle the mock settles immediately).
+// Cancel invalidates the e-ticket/QR: GetETicket and MockPayment reject a
+// cancelled booking. Another user's code is a 404.
 func (u *BookingUsecaseImpl) CancelBooking(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error) {
 	normalized := req
 	normalized.Code = strings.TrimSpace(req.Code)

@@ -5,6 +5,9 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 )
 
+// EntityFlightScheduleAndFareToDtoFlightFareResponse prices one schedule
+// with one fare for the detail view: TotalPerPassengerCents is base+tax+fee
+// and TotalPriceCents scales it by the passenger count.
 func EntityFlightScheduleAndFareToDtoFlightFareResponse(schedule entity.FlightSchedule, fare entity.FareClass, passengers int, date string, res *dto.FlightFareResponse) {
 	res.ScheduleID = schedule.ID
 	res.AirlineCode = schedule.AirlineCode
@@ -28,6 +31,9 @@ func EntityFlightScheduleAndFareToDtoFlightFareResponse(schedule entity.FlightSc
 	res.Refundable = fare.Refundable
 }
 
+// EntityFlightScheduleAndFareToDtoFlightSearchItem prices one schedule with
+// one fare: PriceCents is the per-passenger total, TotalPriceCents scales it
+// by the passenger count.
 func EntityFlightScheduleAndFareToDtoFlightSearchItem(schedule entity.FlightSchedule, fare entity.FareClass, passengers int, res *dto.FlightSearchItem) {
 	res.ScheduleID = schedule.ID
 	res.AirlineCode = schedule.AirlineCode

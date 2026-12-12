@@ -5,6 +5,8 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 )
 
+// EntityBookingPassengerToDtoBookingPassengerResponse maps one stored
+// passenger row to its API shape.
 func EntityBookingPassengerToDtoBookingPassengerResponse(p entity.BookingPassenger, res *dto.BookingPassengerResponse) {
 	res.ID = p.ID
 	res.BookingID = p.BookingID
@@ -16,6 +18,8 @@ func EntityBookingPassengerToDtoBookingPassengerResponse(p entity.BookingPasseng
 	res.CreatedAt = p.CreatedAt
 }
 
+// EntityBookingPassengerListToDtoListBookingPassengersResponse maps the full
+// roster for one booking, tagged with the booking code and booked count.
 func EntityBookingPassengerListToDtoListBookingPassengersResponse(code string, passengerCount int, rows entity.BookingPassengerList, res *dto.ListBookingPassengersResponse) {
 	res.Code = code
 	res.PassengerCount = passengerCount

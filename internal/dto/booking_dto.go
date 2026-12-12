@@ -14,6 +14,9 @@ type CreateBookingRequest struct {
 	PassengerCount int    `json:"passenger_count" validate:"omitempty,min=1,max=9"`
 }
 
+// CreateBookingResponse is the created booking: status and hold expiry are
+// set server-side (PENDING_PAYMENT, 15 minutes), and the price fields are
+// the fare snapshot taken at creation time.
 type CreateBookingResponse struct {
 	Code                   string    `json:"code"`
 	UserID                 int64     `json:"user_id"`

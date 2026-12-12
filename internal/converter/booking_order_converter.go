@@ -11,6 +11,10 @@ const (
 	OrderTicketStatusInvalidated = "INVALIDATED"
 )
 
+// orderTicket derives the ticket view from the booking's lifecycles: only a
+// booking PAID on both carries a QR payload, exactly like GetETicket. A
+// cancelled or refunded booking had a ticket (or was on its way to one) that
+// cancel invalidated.
 func orderTicket(booking entity.Booking) (string, string) {
 	if booking.Status == entity.BookingStatusPaid && booking.PaymentStatus == entity.BookingPaymentStatusPaid {
 		return OrderTicketStatusIssued, booking.Code
@@ -22,6 +26,7 @@ func orderTicket(booking entity.Booking) (string, string) {
 	return OrderTicketStatusNotIssued, ""
 }
 
+// EntityBookingToDtoOrderItem maps one booking to its order-history row.
 func EntityBookingToDtoOrderItem(booking entity.Booking, res *dto.OrderItem) {
 	ticketStatus, qrPayload := orderTicket(booking)
 	res.Code = booking.Code
@@ -49,6 +54,8 @@ func EntityBookingToDtoOrderItem(booking entity.Booking, res *dto.OrderItem) {
 	res.QRPayload = qrPayload
 }
 
+// EntityBookingToDtoGetOrderResponse maps one owned booking and its roster
+// to the full order detail.
 func EntityBookingToDtoGetOrderResponse(booking entity.Booking, rows entity.BookingPassengerList, res *dto.GetOrderResponse) {
 	ticketStatus, qrPayload := orderTicket(booking)
 	res.Code = booking.Code

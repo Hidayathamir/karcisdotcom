@@ -8,6 +8,10 @@ const (
 	FlightSortDeparture = "departure"
 )
 
+// FlightSearchRequest is the input for GET /api/flights/search. Dates use
+// the YYYY-MM-DD layout (an RFC3339 timestamp is also accepted; its calendar
+// date in its own offset is used). CabinClass defaults to ECONOMY, Sort to
+// departure; origin/destination/cabin/sort are case-insensitive.
 type FlightSearchRequest struct {
 	Origin        string `json:"origin"         validate:"required,len=3"`
 	Destination   string `json:"destination"    validate:"required,len=3"`
@@ -41,6 +45,12 @@ type FlightSearchItem struct {
 	Refundable         bool      `json:"refundable"`
 }
 
+// FlightFareRequest is the input for GET /api/flights/{schedule_id}/fare.
+// ScheduleID comes from the path; Date is the departure calendar date
+// (YYYY-MM-DD, RFC3339 also accepted) and DepartureDate is its alias.
+// CabinClass defaults to ECONOMY and is case-insensitive. When a cabin has
+// several fare bases, the cheapest is returned. An omitted date matches any
+// departure day.
 type FlightFareRequest struct {
 	ScheduleID    int64  `json:"schedule_id"    validate:"required,min=1"`
 	Date          string `json:"date"           validate:"omitempty"`
@@ -49,6 +59,8 @@ type FlightFareRequest struct {
 	CabinClass    string `json:"cabin_class"    validate:"omitempty,oneof=ECONOMY BUSINESS FIRST PREMIUM_ECONOMY"`
 }
 
+// FlightFareResponse is the price breakdown for one fare: the per-passenger
+// total is base+taxes+fees and TotalPriceCents scales it by Passengers.
 type FlightFareResponse struct {
 	ScheduleID             int64     `json:"schedule_id"`
 	AirlineCode            string    `json:"airline_code"`
@@ -72,6 +84,10 @@ type FlightFareResponse struct {
 	SeatsLeft              int       `json:"seats_left"`
 }
 
+// FlightSearchResponse carries one page of outbound options; TotalItem/
+// TotalPage describe that leg. For a round-trip search ReturnFlights holds
+// the same page window of return options (origin/destination swapped) and
+// ReturnTotalItem/ReturnTotalPage describe the return leg.
 type FlightSearchResponse struct {
 	Origin          string             `json:"origin"`
 	Destination     string             `json:"destination"`
