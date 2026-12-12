@@ -9,7 +9,8 @@
     "F8": 1,
     "F9": 1,
     "F10": 1,
-    "F11": 1
+    "F11": 1,
+    "F12": 1
   },
   "history": [
     {
@@ -88,6 +89,14 @@
     {
       "feature": "F11",
       "branch": "feat/f11-flight-flow-tests",
+      "impl": "done",
+      "review": "pass",
+      "tests": "pass",
+      "landed": true
+    },
+    {
+      "feature": "F12",
+      "branch": "feat/f12-docs",
       "impl": "done",
       "review": "pass",
       "tests": "pass",

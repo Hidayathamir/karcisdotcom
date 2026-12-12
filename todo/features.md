@@ -144,7 +144,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - Acceptance: `make go-test` passes; `make go-e2e-test` passes with
     infra and `make run-all` running.
 
-- [ ] **F12 — Docs**
+- [x] **F12 — Docs**
   - Document the flight flow, mock payment rules, and endpoints in
     `README.md`.
   - Confirm swagger is regenerated and serves the flight endpoints.
