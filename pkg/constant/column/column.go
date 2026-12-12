@@ -55,4 +55,12 @@ const (
 	CancelledAt        Column = "cancelled_at"
 	RefundAmountCents  Column = "refund_amount_cents"
 	RefundedAt         Column = "refunded_at"
+	Topic              Column = "topic"
+	Key                Column = "key"
+	UpdatedAt          Column = "updated_at"
+	AttemptCount       Column = "attempt_count"
+	NextAttemptAt      Column = "next_attempt_at"
+	LastError          Column = "last_error"
+	IdempotencyKey     Column = "idempotency_key"
+	ConsumerGroup      Column = "consumer_group"
 )
