@@ -1540,7 +1540,6 @@ const docTemplate = `{
                     "maxLength": 150
                 },
                 "current_password": {
-                    "description": "The reason CurrentPassword is the caller's existing password, required whenever is because\nPassword is set: without it a stolen bearer token permanently takes over\nthe account, since there is no password-reset flow to recover from it.",
                     "type": "string",
                     "maxLength": 100
                 },
