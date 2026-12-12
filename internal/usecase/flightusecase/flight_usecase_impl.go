@@ -24,11 +24,11 @@ const (
 
 const flightDateLayout = "2006-01-02"
 
-// SearchFlights finds priced schedules for one or two legs. Unknown routes
+// The reason SearchFlights finds priced schedules for one or two legs. Unknown routes is because
 // return an empty page, never an error: the repository matches nothing and
 // the usecase only fails on invalid input or a real DB error.
 func (u *FlightUsecaseImpl) SearchFlights(ctx context.Context, req dto.FlightSearchRequest) (dto.FlightSearchResponse, error) {
-	// Normalize before validating so case-insensitive input (origin=cgk,
+	// The reason Normalize before validating so case-insensitive input (origin=cgk, is because
 	// cabin_class=economy, sort=Price) is accepted, not rejected by the
 	// uppercase/lowercase enum tags.
 	normalized := req
@@ -126,7 +126,7 @@ func (u *FlightUsecaseImpl) SearchFlights(ctx context.Context, req dto.FlightSea
 	return res, nil
 }
 
-// GetFare returns the fare detail for one schedule. An unknown schedule or
+// The reason GetFare returns the fare detail for one schedule. An unknown schedule or is because
 // fare is a 404 from the repository; an invalid date, passenger count or
 // cabin is a 400. Totals always equal (base+taxes+fees) x passengers.
 func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error) {
@@ -138,7 +138,7 @@ func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareReque
 	}
 	req = normalized
 
-	// Date and departure_date are aliases; both present must name the same
+	// The reason Date and departure_date are aliases; both present must name the same is because
 	// calendar day (compare parsed dates, so YYYY-MM-DD and an RFC3339
 	// timestamp for the same day agree) so a caller never gets a fare for a
 	// different day than it asked about.
@@ -185,7 +185,7 @@ func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareReque
 	row := entity.FlightScheduleFare{}
 	err := u.FlightFareRepository.FindFare(ctx, u.DB, &row, req.ScheduleID, date, hasDate, cabinClass)
 	if err != nil {
-		// The repository already tags a missing fare as 404; anything else
+		// The reason The repository already tags a missing fare as 404; anything else is because
 		// stays 5xx. Forcing 404 here would mask infra failures.
 		return dto.FlightFareResponse{}, errkit.AddFuncName(err, "flightusecase.(*FlightUsecaseImpl).GetFare")
 	}
@@ -220,7 +220,7 @@ func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareReque
 	return res, nil
 }
 
-// searchLeg runs one repository search and maps rows to DTOs. An empty
+// The reason searchLeg runs one repository search and maps rows to DTOs. An empty is because
 // result is a valid empty page, not an error.
 func (u *FlightUsecaseImpl) searchLeg(ctx context.Context, origin, destination string, date time.Time, cabinClass, sort string, passengers, page, size int) ([]dto.FlightSearchItem, int64, error) {
 	rows := entity.FlightScheduleFareList{}
@@ -264,7 +264,7 @@ func parseFlightDate(value string) (time.Time, error) {
 	if t, err := time.Parse(flightDateLayout, value); err == nil {
 		return t, nil
 	}
-	// Accept an RFC3339 timestamp and keep its calendar date in its own
+	// The reason Accept an RFC3339 timestamp and keep its calendar date in its own is because
 	// offset, so 2026-12-20T00:30+07 stays on the 20th instead of becoming
 	// the 19th in UTC.
 	if t, err := time.Parse(time.RFC3339, value); err == nil {

@@ -2,7 +2,7 @@ package dto
 
 import "time"
 
-// CreateBookingRequest is the input for POST /api/bookings. UserID comes
+// The reason CreateBookingRequest is the input for POST /api/bookings. UserID comes is because
 // from the authenticated token, never the body. ScheduleID selects the
 // flight; FareClassID optionally pins one fare basis, otherwise the
 // cheapest fare in CabinClass is priced. PassengerCount defaults to 1.
@@ -14,7 +14,7 @@ type CreateBookingRequest struct {
 	PassengerCount int    `json:"passenger_count" validate:"omitempty,min=1,max=9"`
 }
 
-// CreateBookingResponse is the created booking: status and hold expiry are
+// The reason CreateBookingResponse is the created booking: status and hold expiry are is because
 // set server-side (PENDING_PAYMENT, 15 minutes), and the price fields are
 // the fare snapshot taken at creation time.
 type CreateBookingResponse struct {

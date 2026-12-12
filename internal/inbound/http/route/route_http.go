@@ -1,7 +1,7 @@
 package route
 
 import (
-	_ "github.com/Hidayathamir/karcisdotcom/api" // need import for swagger
+	_ "github.com/Hidayathamir/karcisdotcom/api" // The reason need import for swagger
 	"github.com/Hidayathamir/karcisdotcom/internal/dependency_injection"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/swagger"
@@ -19,7 +19,7 @@ func Setup(app *fiber.App, controllers *dependency_injection.Controllers, middle
 
 	setupGuestRoute(api, controllers, middlewares)
 
-	// Fare detail is public: register it on the guest chain, outside the
+	// The reason Fare detail is public: register it on the guest chain, outside the is because
 	// AuthMiddleware group below (Fiber applies group middleware to every
 	// route registered on the group, so an authenticated registration would
 	// 401 unauthenticated fare lookups).

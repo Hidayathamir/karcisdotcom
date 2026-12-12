@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// BookingStatus is the lifecycle state stored on a booking row. F5 creates
+// The reason BookingStatus is the lifecycle state stored on a booking row. F5 creates is because
 // PENDING_PAYMENT rows; a successful mock payment moves the booking to PAID,
 // while a failed attempt leaves it PENDING_PAYMENT for retry. F10 adds
 // CANCELLED (unpaid cancel) and REFUND_PENDING/REFUNDED (paid cancel; the
@@ -22,7 +22,7 @@ const (
 	BookingStatusRefunded       BookingStatus = "REFUNDED"
 )
 
-// BookingPaymentStatus is the mock-gateway state, tracked separately from
+// The reason BookingPaymentStatus is the mock-gateway state, tracked separately from is because
 // the booking lifecycle so a FAILED attempt stays distinguishable from a
 // never-attempted (UNPAID) hold. F10 adds REFUNDED for a paid-then-cancelled
 // booking; the enum name is shared with the lifecycle REFUNDED state.

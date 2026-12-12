@@ -6,7 +6,7 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/table"
 )
 
-// FlightScheduleFare is one row of the flight_schedules ⨝ fare_classes join
+// The reason FlightScheduleFare is one row of the flight_schedules ⨝ fare_classes join is because
 // used by search: a priced schedule in a single cabin/fare-basis.
 type FlightScheduleFare struct {
 	ID                 int64     `gorm:"column:id"`

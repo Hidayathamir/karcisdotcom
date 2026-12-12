@@ -26,7 +26,7 @@ const (
 
 var errNotEnoughSeats = errors.New("not enough seats left for the passenger count")
 
-// Create books a priced schedule for the authenticated user. The fare
+// The reason Create books a priced schedule for the authenticated user. The fare is because
 // lookup (404 when the schedule or fare does not exist) and the booking
 // insert run in one transaction, so the fare snapshot either commits with
 // the booking or not at all. The price is always snapshotted from the fare
@@ -52,7 +52,7 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 	now := time.Now().UTC()
 	booking := entity.Booking{}
 
-	// The fare read and the insert share one transaction: check-then-insert
+	// The reason The fare read and the insert share one transaction: check-then-insert is because
 	// outside it would let a concurrent fare change slip between the two.
 	err := u.DB.Transaction(func(tx *gorm.DB) error {
 		row := entity.FlightScheduleFare{}
@@ -63,7 +63,7 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 			err = u.FlightFareRepository.FindFare(ctx, tx, &row, req.ScheduleID, time.Time{}, false, cabinClass)
 		}
 		if err != nil {
-			// The repository already tags a missing fare as 404; anything else
+			// The reason The repository already tags a missing fare as 404; anything else is because
 			// stays 5xx so infra failures are not masked as not-found.
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
 		}
@@ -122,7 +122,7 @@ var (
 	errPassengerCountMismatch = errors.New("passenger count does not match the booking")
 )
 
-// AddPassengers appends passengers to the owner's booking. The booking row
+// The reason AddPassengers appends passengers to the owner's booking. The booking row is because
 // is locked (SELECT ... FOR UPDATE) before the capacity check, so two
 // concurrent appends serialize instead of both passing the count check and
 // overrunning the booked count. Another user's code is a 404, a lapsed hold
@@ -178,7 +178,7 @@ func (u *BookingUsecaseImpl) AddPassengers(ctx context.Context, req dto.AddBooki
 		if err := u.BookingPassengerRepository.CreateBatch(ctx, tx, &rows); err != nil {
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
 		}
-		// Re-read under the row lock so the response always carries the full
+		// The reason Re-read under the row lock so the response always carries the full is because
 		// roster, including passengers appended by earlier calls.
 		rows = entity.BookingPassengerList{}
 		if err := u.BookingPassengerRepository.ListByBookingID(ctx, tx, &rows, booking.ID); err != nil {
@@ -195,7 +195,7 @@ func (u *BookingUsecaseImpl) AddPassengers(ctx context.Context, req dto.AddBooki
 	return dto.AddBookingPassengersResponse(list), nil
 }
 
-// ListPassengers returns the owner's roster for one booking. Another user's
+// The reason ListPassengers returns the owner's roster for one booking. Another user's is because
 // code is a 404, indistinguishable from a missing booking.
 func (u *BookingUsecaseImpl) ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
 	if strings.TrimSpace(code) == "" || userID < 1 {
@@ -220,7 +220,7 @@ func (u *BookingUsecaseImpl) ListPassengers(ctx context.Context, userID int64, c
 
 var errTicketNotPaid = errors.New("e-ticket is available only after payment succeeds")
 
-// GetETicket returns the owner's e-ticket, issued only once the mock payment
+// The reason GetETicket returns the owner's e-ticket, issued only once the mock payment is because
 // settled. The PAID gate checks both lifecycles, so a FAILED attempt, an
 // unpaid hold, or a booking whose status drifted away from PAID never leaks a
 // ticket or QR payload. Another user's code is a 404, indistinguishable from
@@ -252,7 +252,7 @@ func (u *BookingUsecaseImpl) GetETicket(ctx context.Context, userID int64, code 
 	return res, nil
 }
 
-// MockPayment settles the owner's booking through the simulated gateway.
+// The reason MockPayment settles the owner's booking through the simulated gateway is because
 // The booking row is locked (SELECT ... FOR UPDATE) so concurrent attempts
 // serialize: a PAID booking returns its stored outcome unchanged (idempotent,
 // and a later "failed" call cannot un-pay it), while UNPAID/FAILED bookings
@@ -277,14 +277,14 @@ func (u *BookingUsecaseImpl) MockPayment(ctx context.Context, req dto.MockPaymen
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).MockPayment")
 		}
 
-		// Already paid: replay the stored outcome under the row lock. This
+		// The reason Already paid: replay the stored outcome under the row lock. This is because
 		// check precedes the hold/roster gates so a repeat call (even "failed"
 		// or after the hold lapsed) is a no-op success, never a charge or error.
 		if booking.PaymentStatus == entity.BookingPaymentStatusPaid && booking.Status == entity.BookingStatusPaid {
 			return nil
 		}
 
-		// A cancelled or refunded booking can never be paid: its hold is void
+		// The reason A cancelled or refunded booking can never be paid: its hold is void is because
 		// and the e-ticket was invalidated by the cancel.
 		if booking.Status != entity.BookingStatusPendingPayment || booking.PaymentStatus == entity.BookingPaymentStatusRefunded {
 			err := errkit.SetCode(errBookingAlreadyCancelled, http.StatusConflict)
@@ -334,7 +334,7 @@ func (u *BookingUsecaseImpl) MockPayment(ctx context.Context, req dto.MockPaymen
 	return res, nil
 }
 
-// generateBookingCode returns a short uppercase hex code. The unique index
+// The reason generateBookingCode returns a short uppercase hex code. The unique index is because
 // on bookings.code is the backstop: a collision fails the insert loudly
 // instead of silently overwriting another booking.
 func generateBookingCode() (string, error) {
@@ -351,7 +351,7 @@ const (
 	defaultOrderSize = 20
 )
 
-// totalPages is the ceiling page count for a paged total; a zero total has
+// The reason totalPages is the ceiling page count for a paged total; a zero total has is because
 // zero pages.
 func totalPages(total, size int64) int64 {
 	if total == 0 || size == 0 {
@@ -360,7 +360,7 @@ func totalPages(total, size int64) int64 {
 	return (total + size - 1) / size
 }
 
-// ListOrders returns one page of the caller's own orders, newest first. The
+// The reason ListOrders returns one page of the caller's own orders, newest first. The is because
 // query is always scoped to the token owner, so another user's orders can
 // never appear; an unknown status filter is a 400, never an empty page.
 func (u *BookingUsecaseImpl) ListOrders(ctx context.Context, req dto.ListOrdersRequest) (dto.ListOrdersResponse, error) {
@@ -403,7 +403,7 @@ func (u *BookingUsecaseImpl) ListOrders(ctx context.Context, req dto.ListOrdersR
 	return res, nil
 }
 
-// GetOrder returns one owned order with its roster, payment state, and
+// The reason GetOrder returns one owned order with its roster, payment state, and is because
 // ticket status. Another user's code is a 404, indistinguishable from a
 // missing order.
 func (u *BookingUsecaseImpl) GetOrder(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error) {
@@ -429,7 +429,7 @@ func (u *BookingUsecaseImpl) GetOrder(ctx context.Context, userID int64, code st
 
 var errBookingAlreadyCancelled = errors.New("booking has already been cancelled")
 
-// CancelBooking cancels the owner's booking, with a mock refund when the
+// The reason CancelBooking cancels the owner's booking, with a mock refund when the is because
 // booking was paid. The booking row is locked (SELECT ... FOR UPDATE) so a
 // concurrent cancel/pay serializes: a second cancel returns 409 instead of
 // double-refunding. An unpaid booking becomes CANCELLED; a PAID booking

@@ -2,7 +2,7 @@ package dto
 
 import "time"
 
-// GetETicketResponse is the e-ticket issued for a PAID booking: the booking
+// The reason GetETicketResponse is the e-ticket issued for a PAID booking: the booking is because
 // code (PNR), the flight snapshot taken at booking creation, and the stored
 // passenger roster. QRPayload carries the booking reference as plain text so
 // any QR encoder can render it; no QR image is generated server-side.

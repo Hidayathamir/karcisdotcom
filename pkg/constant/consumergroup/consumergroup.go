@@ -1,4 +1,4 @@
-// Consumer group naming convention:
+// The reason Consumer group naming convention: is because
 // <topic>.<role>-<detail>
 //
 // Roles:

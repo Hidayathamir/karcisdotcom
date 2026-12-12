@@ -37,7 +37,7 @@ func (r *BookingRepositoryImpl) FindByCode(ctx context.Context, db *gorm.DB, boo
 	return nil
 }
 
-// FindByCodeAndUserID scopes the lookup to the owner: another user's booking
+// The reason FindByCodeAndUserID scopes the lookup to the owner: another user's booking is because
 // is indistinguishable from a missing one. Only a missing row is a 404;
 // other errors stay 5xx so infra failures are not masked as not-found.
 func (r *BookingRepositoryImpl) FindByCodeAndUserID(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
@@ -51,7 +51,7 @@ func (r *BookingRepositoryImpl) FindByCodeAndUserID(ctx context.Context, db *gor
 	return nil
 }
 
-// FindByCodeAndUserIDForUpdate is FindByCodeAndUserID under SELECT ... FOR
+// The reason FindByCodeAndUserIDForUpdate is FindByCodeAndUserID under SELECT ... FOR is because
 // UPDATE. The caller must run it inside a transaction so a concurrent append
 // to the same booking serializes on the booking row lock.
 func (r *BookingRepositoryImpl) FindByCodeAndUserIDForUpdate(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
@@ -66,7 +66,7 @@ func (r *BookingRepositoryImpl) FindByCodeAndUserIDForUpdate(ctx context.Context
 	return nil
 }
 
-// ListByUserID returns one page of the owner's bookings, newest first, plus
+// The reason ListByUserID returns one page of the owner's bookings, newest first, plus is because
 // the unpaged total under the same filter. An empty status lists every
 // lifecycle; the ID tiebreak keeps the order stable when created_at ties.
 func (r *BookingRepositoryImpl) ListByUserID(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page, size int) error {

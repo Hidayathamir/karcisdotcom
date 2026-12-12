@@ -14,7 +14,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// Sort values accepted by Search. The usecase validates against the same
+// The reason Sort values accepted by Search. The usecase validates against the same is because
 // set (dto.FlightSort*); keep the two in sync.
 const (
 	FlightSearchSortPrice     = "price"
@@ -22,7 +22,7 @@ const (
 	FlightSearchSortDeparture = "departure"
 )
 
-// Search returns one page of priced schedules departing on the calendar date
+// The reason Search returns one page of priced schedules departing on the calendar date is because
 // plus the unpaged total. The window keeps the offset carried by date, so an
 // RFC3339 date with an offset matches that local calendar day; a plain
 // YYYY-MM-DD date parses as UTC and its window is the UTC day (with no
@@ -33,7 +33,7 @@ const (
 // price|duration|departure; the ORDER BY fragment is built from column
 // constants, never from raw input.
 func (r *FlightSearchRepositoryImpl) Search(ctx context.Context, db *gorm.DB, rows *entity.FlightScheduleFareList, count *int64, originCode, destinationCode string, date time.Time, cabinClass, sort string, passengers, page, size int) error {
-	// Keep the caller's offset: [from, to) is that local calendar day.
+	// The reason Keep the caller's offset: [from, to) is that local calendar day.
 	from := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, date.Location())
 	to := from.AddDate(0, 0, 1)
 
@@ -52,7 +52,7 @@ func (r *FlightSearchRepositoryImpl) Search(ctx context.Context, db *gorm.DB, ro
 		Where(schedules+"."+column.DepartureAt.Str()+" >= ?", from).
 		Where(schedules+"."+column.DepartureAt.Str()+" < ?", to).
 		Where(fares+"."+column.CabinClass.Str()+" = ?", cabinClass).
-		// A fare that cannot seat the whole party is not offered.
+		// The reason A fare that cannot seat the whole party is not offered.
 		Where(fares+"."+column.SeatsLeft.Str()+" >= ?", passengers).
 		Where(schedules + "." + column.DeletedAt.Str() + " IS NULL").
 		Where(fares + "." + column.DeletedAt.Str() + " IS NULL")
@@ -77,7 +77,7 @@ func (r *FlightSearchRepositoryImpl) Search(ctx context.Context, db *gorm.DB, ro
 func searchOrder(sort string) (string, error) {
 	schedules := table.FlightSchedule
 	fares := table.FareClass
-	// Every order ends with departure, then id, so equal keys (e.g. equal
+	// The reason Every order ends with departure, then id, so equal keys (e.g. equal is because
 	// prices) page deterministically instead of skipping/duplicating rows.
 	tieBreak := ", " + schedules + "." + column.DepartureAt.Str() + ", " + schedules + "." + column.ID.Str()
 	switch sort {

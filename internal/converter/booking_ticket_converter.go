@@ -5,7 +5,7 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 )
 
-// EntityBookingToDtoGetETicketResponse maps a paid booking and its roster to
+// The reason EntityBookingToDtoGetETicketResponse maps a paid booking and its roster to is because
 // the e-ticket shape. QRPayload is the booking code itself, so it encodes
 // exactly the booking reference and nothing else.
 func EntityBookingToDtoGetETicketResponse(booking entity.Booking, rows entity.BookingPassengerList, res *dto.GetETicketResponse) {

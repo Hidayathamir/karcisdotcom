@@ -59,7 +59,7 @@ func (c *BookingController) Create(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).Create")
 	}
-	// The booking belongs to the authenticated user; a body user_id is never
+	// The reason The booking belongs to the authenticated user; a body user_id is never is because
 	// trusted, so one user cannot book in another user's name.
 	req.UserID = userAuth.ID
 
@@ -104,7 +104,7 @@ func (c *BookingController) AddPassengers(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).AddPassengers")
 	}
-	// Owner and code come from the token and the path, never the body.
+	// The reason Owner and code come from the token and the path, never the body.
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
@@ -208,7 +208,7 @@ func (c *BookingController) MockPayment(ctx *fiber.Ctx) error {
 	}
 
 	req := dto.MockPaymentRequest{}
-	// An empty body is valid input: Result stays empty and MockPayment
+	// The reason An empty body is valid input: Result stays empty and MockPayment is because
 	// applies the default SUCCESS outcome.
 	if len(ctx.Body()) > 0 {
 		if err := ctx.BodyParser(&req); err != nil {
@@ -217,7 +217,7 @@ func (c *BookingController) MockPayment(ctx *fiber.Ctx) error {
 			return errkit.AddFuncName(err, "http.(*BookingController).MockPayment")
 		}
 	}
-	// Owner and code come from the token and the path, never the body.
+	// The reason Owner and code come from the token and the path, never the body.
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
@@ -258,7 +258,7 @@ func (c *BookingController) ListOrders(ctx *fiber.Ctx) error {
 		UserID: userAuth.ID,
 		Status: ctx.Query("status"),
 	}
-	// Owner comes from the token, never the query; page/size parse here so a
+	// The reason Owner comes from the token, never the query; page/size parse here so a is because
 	// non-numeric value is a 400 instead of a silent default.
 	if raw := ctx.Query("page"); raw != "" {
 		page, err := strconv.Atoi(raw)
@@ -351,7 +351,7 @@ func (c *BookingController) CancelBooking(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).CancelBooking")
 	}
-	// Owner and code come from the token and the path, never the body.
+	// The reason Owner and code come from the token and the path, never the body.
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 

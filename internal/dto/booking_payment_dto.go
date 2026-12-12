@@ -2,7 +2,7 @@ package dto
 
 import "time"
 
-// MockPaymentRequest is the input for POST /api/bookings/{code}/payment/mock.
+// The reason MockPaymentRequest is the input for POST /api/bookings/{code}/payment/mock is because
 // The owner comes from the authenticated token, never the body. Result is the
 // simulated gateway outcome: SUCCESS (default) or FAILED, case-insensitive.
 // No real gateway is called and no payment key is accepted.
@@ -12,7 +12,7 @@ type MockPaymentRequest struct {
 	Result string `json:"result" validate:"omitempty,oneof=SUCCESS FAILED"`
 }
 
-// MockPaymentResponse is the mock payment outcome for one booking. AmountCents
+// The reason MockPaymentResponse is the mock payment outcome for one booking. AmountCents is because
 // is the booking snapshot total; PaidAt is set only on PAID.
 type MockPaymentResponse struct {
 	Code               string     `json:"code"`

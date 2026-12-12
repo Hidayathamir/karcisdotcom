@@ -118,7 +118,7 @@ func TestCreate_ByFareClassID(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res.FareClassID)
 	assert.Equal(t, int64(11), *res.FareClassID)
-	// The snapshot comes from the row, not the requested cabin.
+	// The reason The snapshot comes from the row, not the requested cabin.
 	assert.Equal(t, "ECONOMY", res.CabinClass)
 }
 

@@ -9,7 +9,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// CreateBatch inserts the whole append in the caller's transaction, so a
+// The reason CreateBatch inserts the whole append in the caller's transaction, so a is because
 // partial roster can never commit.
 func (r *BookingPassengerRepositoryImpl) CreateBatch(ctx context.Context, db *gorm.DB, passengers *entity.BookingPassengerList) error {
 	err := db.WithContext(ctx).Create(passengers).Error
@@ -19,7 +19,7 @@ func (r *BookingPassengerRepositoryImpl) CreateBatch(ctx context.Context, db *go
 	return nil
 }
 
-// ListByBookingID returns the roster in insertion order, which is how the
+// The reason ListByBookingID returns the roster in insertion order, which is how the is because
 // caller appended it.
 func (r *BookingPassengerRepositoryImpl) ListByBookingID(ctx context.Context, db *gorm.DB, rows *entity.BookingPassengerList, bookingID int64) error {
 	query, arg := column.BookingID.Eq(bookingID)

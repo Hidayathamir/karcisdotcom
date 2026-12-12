@@ -2,7 +2,7 @@ package dto
 
 import "time"
 
-// ListOrdersRequest is the input for GET /api/orders. UserID comes from the
+// The reason ListOrdersRequest is the input for GET /api/orders. UserID comes from the is because
 // authenticated token, never the query. Status optionally filters by booking
 // lifecycle (PENDING_PAYMENT or PAID, case-insensitive); Page/Size follow the
 // flight-search pagination defaults.
@@ -13,7 +13,7 @@ type ListOrdersRequest struct {
 	Size   int    `json:"size"    validate:"omitempty,min=1,max=100"`
 }
 
-// OrderItem is one row of the caller's order history: the booking header
+// The reason OrderItem is one row of the caller's order history: the booking header is because
 // with its flight summary and price snapshot, without the roster. A PAID
 // order carries its ticket (TicketStatus ISSUED, QRPayload = booking code);
 // an unpaid one has no ticket yet.
@@ -43,7 +43,7 @@ type OrderItem struct {
 	QRPayload          string     `json:"qr_payload,omitempty"`
 }
 
-// ListOrdersResponse is one page of the caller's orders, newest first,
+// The reason ListOrdersResponse is one page of the caller's orders, newest first, is because
 // with the unpaged totals for the same filter.
 type ListOrdersResponse struct {
 	Orders    []OrderItem `json:"orders"`
@@ -54,7 +54,7 @@ type ListOrdersResponse struct {
 	TotalPage int64       `json:"total_page"`
 }
 
-// GetOrderResponse is one owned order in full: flight snapshot, passenger
+// The reason GetOrderResponse is one owned order in full: flight snapshot, passenger is because
 // roster, payment state, and ticket status (ISSUED with its QR payload only
 // once PAID, mirroring the e-ticket gate).
 type GetOrderResponse struct {

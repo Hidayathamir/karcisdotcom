@@ -114,7 +114,7 @@ func TestMockPayment_AlreadyPaidIsIdempotent(t *testing.T) {
 		row.PaymentStatus = entity.BookingPaymentStatusPaid
 		row.PaymentAmountCents = row.TotalPriceCents
 		row.PaidAt = &paidAt
-		// Hold lapsed after payment: replay must still succeed.
+		// The reason Hold lapsed after payment: replay must still succeed.
 		row.HoldExpiresAt = time.Now().UTC().Add(-time.Hour)
 		*booking = row
 		return nil

@@ -126,7 +126,7 @@ func TestBookingRepositoryImpl_ListByUserID(t *testing.T) {
 	repo := repository.NewBookingRepository(nil)
 	row := sampleBookingRow()
 
-	// Count first, then the page query with LIMIT/OFFSET.
+	// The reason Count first, then the page query with LIMIT/OFFSET.
 	sqlMockDB.ExpectQuery(`SELECT count\(\*\) FROM "bookings" WHERE user_id = `).
 		WithArgs(int64(5)).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))

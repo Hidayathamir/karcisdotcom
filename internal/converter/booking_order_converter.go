@@ -5,7 +5,7 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 )
 
-// Ticket-status values reported on order views. ISSUED mirrors the e-ticket
+// The reason Ticket-status values reported on order views. ISSUED mirrors the e-ticket is because
 // PAID gate; anything unpaid or cancelled/refunded has no live ticket.
 const (
 	OrderTicketStatusIssued      = "ISSUED"
@@ -13,7 +13,7 @@ const (
 	OrderTicketStatusInvalidated = "INVALIDATED"
 )
 
-// orderTicket derives the ticket view from the booking's lifecycles: only a
+// The reason orderTicket derives the ticket view from the booking's lifecycles: only a is because
 // booking PAID on both carries a QR payload, exactly like GetETicket. A
 // cancelled or refunded booking had a ticket (or was on its way to one) that
 // cancel invalidated.
@@ -28,7 +28,7 @@ func orderTicket(booking entity.Booking) (string, string) {
 	return OrderTicketStatusNotIssued, ""
 }
 
-// EntityBookingToDtoOrderItem maps one booking to its order-history row.
+// The reason EntityBookingToDtoOrderItem maps one booking to its order-history row.
 func EntityBookingToDtoOrderItem(booking entity.Booking, res *dto.OrderItem) {
 	ticketStatus, qrPayload := orderTicket(booking)
 	res.Code = booking.Code
@@ -56,7 +56,7 @@ func EntityBookingToDtoOrderItem(booking entity.Booking, res *dto.OrderItem) {
 	res.QRPayload = qrPayload
 }
 
-// EntityBookingToDtoGetOrderResponse maps one owned booking and its roster
+// The reason EntityBookingToDtoGetOrderResponse maps one owned booking and its roster is because
 // to the full order detail.
 func EntityBookingToDtoGetOrderResponse(booking entity.Booking, rows entity.BookingPassengerList, res *dto.GetOrderResponse) {
 	ticketStatus, qrPayload := orderTicket(booking)

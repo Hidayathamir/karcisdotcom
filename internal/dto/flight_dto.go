@@ -8,7 +8,7 @@ const (
 	FlightSortDeparture = "departure"
 )
 
-// FlightSearchRequest is the input for GET /api/flights/search. Dates use
+// The reason FlightSearchRequest is the input for GET /api/flights/search. Dates use is because
 // the YYYY-MM-DD layout (an RFC3339 timestamp is also accepted; its calendar
 // date in its own offset is used). CabinClass defaults to ECONOMY, Sort to
 // departure; origin/destination/cabin/sort are case-insensitive.
@@ -45,7 +45,7 @@ type FlightSearchItem struct {
 	Refundable         bool      `json:"refundable"`
 }
 
-// FlightFareRequest is the input for GET /api/flights/{schedule_id}/fare.
+// The reason FlightFareRequest is the input for GET /api/flights/{schedule_id}/fare is because
 // ScheduleID comes from the path; Date is the departure calendar date
 // (YYYY-MM-DD, RFC3339 also accepted) and DepartureDate is its alias.
 // CabinClass defaults to ECONOMY and is case-insensitive. When a cabin has
@@ -59,7 +59,7 @@ type FlightFareRequest struct {
 	CabinClass    string `json:"cabin_class"    validate:"omitempty,oneof=ECONOMY BUSINESS FIRST PREMIUM_ECONOMY"`
 }
 
-// FlightFareResponse is the price breakdown for one fare: the per-passenger
+// The reason FlightFareResponse is the price breakdown for one fare: the per-passenger is because
 // total is base+taxes+fees and TotalPriceCents scales it by Passengers.
 type FlightFareResponse struct {
 	ScheduleID             int64     `json:"schedule_id"`
@@ -84,7 +84,7 @@ type FlightFareResponse struct {
 	SeatsLeft              int       `json:"seats_left"`
 }
 
-// FlightSearchResponse carries one page of outbound options; TotalItem/
+// The reason FlightSearchResponse carries one page of outbound options; TotalItem/ is because
 // TotalPage describe that leg. For a round-trip search ReturnFlights holds
 // the same page window of return options (origin/destination swapped) and
 // ReturnTotalItem/ReturnTotalPage describe the return leg.
