@@ -205,3 +205,7 @@ queue-dry-run:
 
 queue-run:
 	python3 scripts/queue-runner run $(if $(MODEL),--model $(MODEL),) --max-tasks $(or $(MAX_TASKS),0) $(if $(NO_PUSH),--no-push,)
+
+# --- synced rules (make sync-rules) ---
+sync-rules:
+	@go run ./scripts/syncrules -src https://github.com/Hidayathamir/golang-clean-architecture -ref main
