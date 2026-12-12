@@ -137,7 +137,7 @@ No real flight provider, no real payment gateway, no hotels/trains.
   - E2E: add/extend `test/e2etest/` test for this feature's acceptance
     criteria; `make go-e2e-test` must pass (infra + `make run-all`).
 
-- [ ] **F11 — Tests for the flight flow**
+- [x] **F11 — Tests for the flight flow**
   - Add unit tests for usecases and repositories added in F2–F10.
   - Add an e2e test: search → fare → booking → passengers → mock
     payment → e-ticket QR → cancel/refund.
