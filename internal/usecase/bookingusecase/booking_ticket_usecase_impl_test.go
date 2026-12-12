@@ -66,7 +66,6 @@ func TestGetETicket_PaidBookingIssuesTicket(t *testing.T) {
 	assert.Equal(t, 2, res.PassengerCount)
 	assert.Equal(t, int64(2010000), res.TotalPriceCents)
 	require.NotNil(t, res.PaidAt)
-	// The reason The QR payload is exactly the booking reference, nothing more.
 	assert.Equal(t, "ABC123XYZ9", res.QRPayload)
 	require.Len(t, res.Passengers, 2)
 	assert.Equal(t, "Eko", res.Passengers[0].FirstName)
@@ -114,7 +113,7 @@ func TestGetETicket_UnpaidBookingIsConflict(t *testing.T) {
 				*booking = row
 				return nil
 			}
-			// The reason A rejected ticket must never reach the roster read.
+			// The reason A rejected ticket must never reach the roster read
 			passengerRepo.ListByBookingIDFunc = func(ctx context.Context, db *gorm.DB, rows *entity.BookingPassengerList, bookingID int64) error {
 				t.Fatal("must not list passengers for an unpaid ticket")
 				return nil

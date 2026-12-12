@@ -28,9 +28,6 @@ const flightDateLayout = "2006-01-02"
 // return an empty page, never an error: the repository matches nothing and
 // the usecase only fails on invalid input or a real DB error.
 func (u *FlightUsecaseImpl) SearchFlights(ctx context.Context, req dto.FlightSearchRequest) (dto.FlightSearchResponse, error) {
-	// The reason Normalize before validating so case-insensitive input (origin=cgk, is because
-	// cabin_class=economy, sort=Price) is accepted, not rejected by the
-	// uppercase/lowercase enum tags.
 	normalized := req
 	normalized.Origin = strings.ToUpper(strings.TrimSpace(req.Origin))
 	normalized.Destination = strings.ToUpper(strings.TrimSpace(req.Destination))
@@ -126,9 +123,6 @@ func (u *FlightUsecaseImpl) SearchFlights(ctx context.Context, req dto.FlightSea
 	return res, nil
 }
 
-// The reason GetFare returns the fare detail for one schedule. An unknown schedule or is because
-// fare is a 404 from the repository; an invalid date, passenger count or
-// cabin is a 400. Totals always equal (base+taxes+fees) x passengers.
 func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareRequest) (dto.FlightFareResponse, error) {
 	normalized := req
 	normalized.CabinClass = strings.ToUpper(strings.TrimSpace(req.CabinClass))
@@ -220,8 +214,6 @@ func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareReque
 	return res, nil
 }
 
-// The reason searchLeg runs one repository search and maps rows to DTOs. An empty is because
-// result is a valid empty page, not an error.
 func (u *FlightUsecaseImpl) searchLeg(ctx context.Context, origin, destination string, date time.Time, cabinClass, sort string, passengers, page, size int) ([]dto.FlightSearchItem, int64, error) {
 	rows := entity.FlightScheduleFareList{}
 	var total int64

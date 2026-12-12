@@ -9,10 +9,6 @@ type CancelBookingRequest struct {
 	Reason string `json:"reason" validate:"required,min=1,max=500"`
 }
 
-// The reason CancelBookingResponse is the cancel outcome for one booking. An unpaid is because
-// order becomes CANCELLED with no refund; a paid order becomes REFUNDED
-// (REFUND_PENDING settles immediately in this mock) with the full snapshot
-// total as the mock refund amount.
 type CancelBookingResponse struct {
 	Code              string `json:"code"`
 	Status            string `json:"status"`

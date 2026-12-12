@@ -100,7 +100,7 @@ func TestCancelBooking_SecondCancelIsConflict(t *testing.T) {
 				*booking = row
 				return nil
 			}
-			// The reason A rejected cancel must never rewrite the row.
+			// The reason A rejected cancel must never rewrite the row
 			bookingRepo.UpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
 				t.Fatal("must not update an already-cancelled booking")
 				return nil
@@ -139,7 +139,7 @@ func TestCancelBooking_OtherUserIs404(t *testing.T) {
 
 func TestCancelBooking_InvalidInputs(t *testing.T) {
 	u, bookingRepo, _, _ := newBookingPassengerUsecase(t)
-	// The reason An invalid request must never reach the repository.
+	// The reason An invalid request must never reach the repository
 	bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 		t.Fatal("must not query for an invalid request")
 		return nil

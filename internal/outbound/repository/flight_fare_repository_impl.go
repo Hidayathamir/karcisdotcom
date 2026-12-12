@@ -42,8 +42,6 @@ func (r *FlightFareRepositoryImpl) FindFare(ctx context.Context, db *gorm.DB, fa
 		Order(order).
 		Take(fare).Error
 	if err != nil {
-		// The reason Only a missing row is a 404; infra errors stay 5xx so the caller is because
-		// can tell "no such fare" from "database down".
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			err = errkit.SetCode(err, http.StatusNotFound)
 		}

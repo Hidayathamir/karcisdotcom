@@ -7,11 +7,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// The reason BookingStatus is the lifecycle state stored on a booking row. F5 creates is because
-// PENDING_PAYMENT rows; a successful mock payment moves the booking to PAID,
-// while a failed attempt leaves it PENDING_PAYMENT for retry. F10 adds
-// CANCELLED (unpaid cancel) and REFUND_PENDING/REFUNDED (paid cancel; the
-// mock settles REFUNDED immediately, REFUND_PENDING is the transient state).
 type BookingStatus string
 
 const (

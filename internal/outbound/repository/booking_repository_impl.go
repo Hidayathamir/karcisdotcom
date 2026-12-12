@@ -37,9 +37,6 @@ func (r *BookingRepositoryImpl) FindByCode(ctx context.Context, db *gorm.DB, boo
 	return nil
 }
 
-// The reason FindByCodeAndUserID scopes the lookup to the owner: another user's booking is because
-// is indistinguishable from a missing one. Only a missing row is a 404;
-// other errors stay 5xx so infra failures are not masked as not-found.
 func (r *BookingRepositoryImpl) FindByCodeAndUserID(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 	err := db.WithContext(ctx).Where(column.Code.Eq(code)).Where(column.UserID.Eq(userID)).Take(booking).Error
 	if err != nil {
@@ -51,9 +48,6 @@ func (r *BookingRepositoryImpl) FindByCodeAndUserID(ctx context.Context, db *gor
 	return nil
 }
 
-// The reason FindByCodeAndUserIDForUpdate is FindByCodeAndUserID under SELECT ... FOR is because
-// UPDATE. The caller must run it inside a transaction so a concurrent append
-// to the same booking serializes on the booking row lock.
 func (r *BookingRepositoryImpl) FindByCodeAndUserIDForUpdate(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 	err := db.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where(column.Code.Eq(code)).Where(column.UserID.Eq(userID)).Take(booking).Error

@@ -116,7 +116,7 @@ func TestListOrders_EmptyHasZeroPages(t *testing.T) {
 
 func TestListOrders_InvalidInputs(t *testing.T) {
 	u, bookingRepo, _, _ := newBookingPassengerUsecase(t)
-	// The reason An invalid request must never reach the repository.
+	// The reason An invalid request must never reach the repository
 	bookingRepo.ListByUserIDFunc = func(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page, size int) error {
 		t.Fatal("must not query for an invalid request")
 		return nil

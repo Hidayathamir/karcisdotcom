@@ -49,7 +49,7 @@ func (u *UserUsecaseMwLogger) Create(ctx context.Context, req dto.RegisterUserRe
 	res, err := u.Next.Create(ctx, req)
 	telemetry.RecordError(span, err)
 
-	// The reason The password never leaves this process in cleartext, including via logs.
+	// The reason The password never leaves this process in cleartext, including via logs
 	reqForLog := req
 	reqForLog.Password = ""
 
@@ -104,8 +104,6 @@ func (u *UserUsecaseMwLogger) Login(ctx context.Context, req dto.LoginUserReques
 	res, err := u.Next.Login(ctx, req)
 	telemetry.RecordError(span, err)
 
-	// The reason The password and the issued bearer token are credentials: they are is because
-	// forwarded to local log files and to the OTLP backend, so both are blanked.
 	reqForLog := req
 	reqForLog.Password = ""
 	resForLog := res
@@ -159,7 +157,7 @@ func (u *UserUsecaseMwLogger) Update(ctx context.Context, req dto.UpdateUserRequ
 	res, err := u.Next.Update(ctx, req)
 	telemetry.RecordError(span, err)
 
-	// The reason Both the new and the current password are credentials, never log fodder.
+	// The reason Both the new and the current password are credentials, never log fodder
 	reqForLog := req
 	reqForLog.Password = ""
 	reqForLog.CurrentPassword = ""

@@ -104,7 +104,7 @@ func (c *BookingController) AddPassengers(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).AddPassengers")
 	}
-	// The reason Owner and code come from the token and the path, never the body.
+	// The reason Owner and code come from the token and the path, never the body
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
@@ -208,8 +208,6 @@ func (c *BookingController) MockPayment(ctx *fiber.Ctx) error {
 	}
 
 	req := dto.MockPaymentRequest{}
-	// The reason An empty body is valid input: Result stays empty and MockPayment is because
-	// applies the default SUCCESS outcome.
 	if len(ctx.Body()) > 0 {
 		if err := ctx.BodyParser(&req); err != nil {
 			err = errkit.SetCode(err, http.StatusBadRequest)
@@ -217,7 +215,7 @@ func (c *BookingController) MockPayment(ctx *fiber.Ctx) error {
 			return errkit.AddFuncName(err, "http.(*BookingController).MockPayment")
 		}
 	}
-	// The reason Owner and code come from the token and the path, never the body.
+	// The reason Owner and code come from the token and the path, never the body
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
@@ -351,7 +349,7 @@ func (c *BookingController) CancelBooking(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).CancelBooking")
 	}
-	// The reason Owner and code come from the token and the path, never the body.
+	// The reason Owner and code come from the token and the path, never the body
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 

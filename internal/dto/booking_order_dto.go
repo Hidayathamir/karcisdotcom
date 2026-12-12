@@ -13,10 +13,6 @@ type ListOrdersRequest struct {
 	Size   int    `json:"size"    validate:"omitempty,min=1,max=100"`
 }
 
-// The reason OrderItem is one row of the caller's order history: the booking header is because
-// with its flight summary and price snapshot, without the roster. A PAID
-// order carries its ticket (TicketStatus ISSUED, QRPayload = booking code);
-// an unpaid one has no ticket yet.
 type OrderItem struct {
 	Code               string     `json:"code"`
 	Status             string     `json:"status"`
@@ -43,8 +39,6 @@ type OrderItem struct {
 	QRPayload          string     `json:"qr_payload,omitempty"`
 }
 
-// The reason ListOrdersResponse is one page of the caller's orders, newest first, is because
-// with the unpaged totals for the same filter.
 type ListOrdersResponse struct {
 	Orders    []OrderItem `json:"orders"`
 	Status    string      `json:"status,omitempty"`
@@ -54,9 +48,6 @@ type ListOrdersResponse struct {
 	TotalPage int64       `json:"total_page"`
 }
 
-// The reason GetOrderResponse is one owned order in full: flight snapshot, passenger is because
-// roster, payment state, and ticket status (ISSUED with its QR payload only
-// once PAID, mirroring the e-ticket gate).
 type GetOrderResponse struct {
 	Code                   string                     `json:"code"`
 	Status                 string                     `json:"status"`

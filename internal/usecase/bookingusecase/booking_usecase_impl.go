@@ -63,8 +63,6 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 			err = u.FlightFareRepository.FindFare(ctx, tx, &row, req.ScheduleID, time.Time{}, false, cabinClass)
 		}
 		if err != nil {
-			// The reason The repository already tags a missing fare as 404; anything else is because
-			// stays 5xx so infra failures are not masked as not-found.
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
 		}
 		if row.SeatsLeft < passengers {
@@ -178,8 +176,6 @@ func (u *BookingUsecaseImpl) AddPassengers(ctx context.Context, req dto.AddBooki
 		if err := u.BookingPassengerRepository.CreateBatch(ctx, tx, &rows); err != nil {
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
 		}
-		// The reason Re-read under the row lock so the response always carries the full is because
-		// roster, including passengers appended by earlier calls.
 		rows = entity.BookingPassengerList{}
 		if err := u.BookingPassengerRepository.ListByBookingID(ctx, tx, &rows, booking.ID); err != nil {
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).AddPassengers")
@@ -195,8 +191,6 @@ func (u *BookingUsecaseImpl) AddPassengers(ctx context.Context, req dto.AddBooki
 	return dto.AddBookingPassengersResponse(list), nil
 }
 
-// The reason ListPassengers returns the owner's roster for one booking. Another user's is because
-// code is a 404, indistinguishable from a missing booking.
 func (u *BookingUsecaseImpl) ListPassengers(ctx context.Context, userID int64, code string) (dto.ListBookingPassengersResponse, error) {
 	if strings.TrimSpace(code) == "" || userID < 1 {
 		err := errkit.SetCode(errors.New("invalid booking code or user"), http.StatusBadRequest)
@@ -334,9 +328,6 @@ func (u *BookingUsecaseImpl) MockPayment(ctx context.Context, req dto.MockPaymen
 	return res, nil
 }
 
-// The reason generateBookingCode returns a short uppercase hex code. The unique index is because
-// on bookings.code is the backstop: a collision fails the insert loudly
-// instead of silently overwriting another booking.
 func generateBookingCode() (string, error) {
 	buf := make([]byte, bookingCodeLength/2)
 	_, err := rand.Read(buf)
@@ -351,8 +342,6 @@ const (
 	defaultOrderSize = 20
 )
 
-// The reason totalPages is the ceiling page count for a paged total; a zero total has is because
-// zero pages.
 func totalPages(total, size int64) int64 {
 	if total == 0 || size == 0 {
 		return 0
@@ -403,9 +392,6 @@ func (u *BookingUsecaseImpl) ListOrders(ctx context.Context, req dto.ListOrdersR
 	return res, nil
 }
 
-// The reason GetOrder returns one owned order with its roster, payment state, and is because
-// ticket status. Another user's code is a 404, indistinguishable from a
-// missing order.
 func (u *BookingUsecaseImpl) GetOrder(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error) {
 	if strings.TrimSpace(code) == "" || userID < 1 {
 		err := errkit.SetCode(errors.New("invalid booking code or user"), http.StatusBadRequest)
@@ -429,14 +415,6 @@ func (u *BookingUsecaseImpl) GetOrder(ctx context.Context, userID int64, code st
 
 var errBookingAlreadyCancelled = errors.New("booking has already been cancelled")
 
-// The reason CancelBooking cancels the owner's booking, with a mock refund when the is because
-// booking was paid. The booking row is locked (SELECT ... FOR UPDATE) so a
-// concurrent cancel/pay serializes: a second cancel returns 409 instead of
-// double-refunding. An unpaid booking becomes CANCELLED; a PAID booking
-// becomes REFUNDED with the full snapshot total as the mock refund amount
-// (REFUND_PENDING is the transient lifecycle the mock settles immediately).
-// Cancel invalidates the e-ticket/QR: GetETicket and MockPayment reject a
-// cancelled booking. Another user's code is a 404.
 func (u *BookingUsecaseImpl) CancelBooking(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error) {
 	normalized := req
 	normalized.Code = strings.TrimSpace(req.Code)

@@ -28,7 +28,6 @@ func TestAirportRepositoryImpl_CreateAndFindByCode(t *testing.T) {
 	gormDB, sqlMockDB := newFakeDB(t)
 	repo := repository.NewAirportRepository(nil)
 
-	// The reason GORM issues INSERT ... RETURNING as a query on Postgres.
 	sqlMockDB.ExpectBegin()
 	sqlMockDB.ExpectQuery(`INSERT INTO "airports"`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
