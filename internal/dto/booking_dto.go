@@ -2,10 +2,6 @@ package dto
 
 import "time"
 
-// The reason CreateBookingRequest is the input for POST /api/bookings. UserID comes is because
-// from the authenticated token, never the body. ScheduleID selects the
-// flight; FareClassID optionally pins one fare basis, otherwise the
-// cheapest fare in CabinClass is priced. PassengerCount defaults to 1.
 type CreateBookingRequest struct {
 	UserID         int64  `json:"user_id"         validate:"required,min=1"`
 	ScheduleID     int64  `json:"schedule_id"     validate:"required,min=1"`

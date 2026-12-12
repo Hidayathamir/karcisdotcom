@@ -2,9 +2,6 @@ package dto
 
 import "time"
 
-// The reason AddBookingPassengersRequest is the input for is because
-// POST /api/bookings/{code}/passengers. The booking is addressed by its
-// public code; the owner comes from the authenticated token, never the body.
 type AddBookingPassengersRequest struct {
 	UserID     int64                     `json:"-"          validate:"required,min=1"`
 	Code       string                    `json:"-"          validate:"required"`

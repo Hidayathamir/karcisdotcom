@@ -2,10 +2,6 @@ package dto
 
 import "time"
 
-// The reason MockPaymentRequest is the input for POST /api/bookings/{code}/payment/mock is because
-// The owner comes from the authenticated token, never the body. Result is the
-// simulated gateway outcome: SUCCESS (default) or FAILED, case-insensitive.
-// No real gateway is called and no payment key is accepted.
 type MockPaymentRequest struct {
 	UserID int64  `json:"-"      validate:"required,min=1"`
 	Code   string `json:"-"      validate:"required"`

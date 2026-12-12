@@ -2,10 +2,6 @@ package dto
 
 import "time"
 
-// The reason ListOrdersRequest is the input for GET /api/orders. UserID comes from the is because
-// authenticated token, never the query. Status optionally filters by booking
-// lifecycle (PENDING_PAYMENT or PAID, case-insensitive); Page/Size follow the
-// flight-search pagination defaults.
 type ListOrdersRequest struct {
 	UserID int64  `json:"user_id" validate:"required,min=1"`
 	Status string `json:"status"  validate:"omitempty,oneof=PENDING_PAYMENT PAID CANCELLED REFUND_PENDING REFUNDED"`

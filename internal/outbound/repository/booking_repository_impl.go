@@ -66,9 +66,6 @@ func (r *BookingRepositoryImpl) FindByCodeAndUserIDForUpdate(ctx context.Context
 	return nil
 }
 
-// The reason ListByUserID returns one page of the owner's bookings, newest first, plus is because
-// the unpaged total under the same filter. An empty status lists every
-// lifecycle; the ID tiebreak keeps the order stable when created_at ties.
 func (r *BookingRepositoryImpl) ListByUserID(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page, size int) error {
 	query := db.WithContext(ctx).Model(&entity.Booking{}).Where(column.UserID.Eq(userID))
 	if status != "" {

@@ -13,10 +13,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// The reason FindFare returns the cheapest fare for scheduleID in cabinClass, optionally is because
-// restricted to the calendar day of date. It never filters on seats_left:
-// the detail view must report a sold-out fare instead of hiding it. Only a
-// missing schedule or fare is tagged 404; other errors propagate as 5xx.
 func (r *FlightFareRepositoryImpl) FindFare(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error {
 	schedules := table.FlightSchedule
 	fares := table.FareClass
@@ -29,8 +25,6 @@ func (r *FlightFareRepositoryImpl) FindFare(ctx context.Context, db *gorm.DB, fa
 		Where(fares + "." + column.DeletedAt.Str() + " IS NULL")
 
 	if hasDate {
-		// The reason Keep the caller's offset, so an RFC3339 date matches that local is because
-		// calendar day (same window as the search repository).
 		from := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, date.Location())
 		to := from.AddDate(0, 0, 1)
 		tx = tx.Where(schedules+"."+column.DepartureAt.Str()+" >= ?", from).
@@ -50,9 +44,6 @@ func (r *FlightFareRepositoryImpl) FindFare(ctx context.Context, db *gorm.DB, fa
 	return nil
 }
 
-// The reason FindFareByID returns the exact fare row fareClassID for scheduleID. A fare is because
-// that belongs to a different schedule is a 404, not a silent mismatch, so a
-// booking can never snapshot a price from another flight.
 func (r *FlightFareRepositoryImpl) FindFareByID(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID, fareClassID int64) error {
 	schedules := table.FlightSchedule
 	fares := table.FareClass

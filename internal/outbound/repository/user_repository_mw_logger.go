@@ -110,8 +110,6 @@ func (r *UserRepositoryMwLogger) FindByVerificationToken(ctx context.Context, db
 	return err
 }
 
-// The reason userForLog copies the entity without credentials: log lines must never carry is because
-// password hashes or live verification tokens.
 func userForLog(user *entity.User) *entity.User {
 	if user == nil {
 		return nil

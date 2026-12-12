@@ -19,10 +19,6 @@ func Setup(app *fiber.App, controllers *dependency_injection.Controllers, middle
 
 	setupGuestRoute(api, controllers, middlewares)
 
-	// The reason Fare detail is public: register it on the guest chain, outside the is because
-	// AuthMiddleware group below (Fiber applies group middleware to every
-	// route registered on the group, so an authenticated registration would
-	// 401 unauthenticated fare lookups).
 	setupFlightRoute(api, controllers)
 
 	authenticated := api.Group("", middlewares.AuthMiddleware)

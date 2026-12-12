@@ -24,9 +24,6 @@ const (
 
 const flightDateLayout = "2006-01-02"
 
-// The reason SearchFlights finds priced schedules for one or two legs. Unknown routes is because
-// return an empty page, never an error: the repository matches nothing and
-// the usecase only fails on invalid input or a real DB error.
 func (u *FlightUsecaseImpl) SearchFlights(ctx context.Context, req dto.FlightSearchRequest) (dto.FlightSearchResponse, error) {
 	normalized := req
 	normalized.Origin = strings.ToUpper(strings.TrimSpace(req.Origin))
@@ -135,10 +132,6 @@ func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareReque
 	}
 	req = normalized
 
-	// The reason Date and departure_date are aliases; both present must name the same is because
-	// calendar day (compare parsed dates, so YYYY-MM-DD and an RFC3339
-	// timestamp for the same day agree) so a caller never gets a fare for a
-	// different day than it asked about.
 	dateValue := strings.TrimSpace(req.Date)
 	departureValue := strings.TrimSpace(req.DepartureDate)
 
@@ -182,8 +175,6 @@ func (u *FlightUsecaseImpl) GetFare(ctx context.Context, req dto.FlightFareReque
 	row := entity.FlightScheduleFare{}
 	err := u.FlightFareRepository.FindFare(ctx, u.DB, &row, req.ScheduleID, date, hasDate, cabinClass)
 	if err != nil {
-		// The reason The repository already tags a missing fare as 404; anything else is because
-		// stays 5xx. Forcing 404 here would mask infra failures.
 		return dto.FlightFareResponse{}, errkit.AddFuncName(err, "flightusecase.(*FlightUsecaseImpl).GetFare")
 	}
 
@@ -261,9 +252,6 @@ func parseFlightDate(value string) (time.Time, error) {
 	if t, err := time.Parse(flightDateLayout, value); err == nil {
 		return t, nil
 	}
-	// The reason Accept an RFC3339 timestamp and keep its calendar date in its own is because
-	// offset, so 2026-12-20T00:30+07 stays on the 20th instead of becoming
-	// the 19th in UTC.
 	if t, err := time.Parse(time.RFC3339, value); err == nil {
 		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location()), nil
 	}

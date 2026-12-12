@@ -65,7 +65,6 @@ func stubFindFare(repo *mock.FlightFareRepositoryMock, row entity.FlightSchedule
 	}
 }
 
-// stubSearch fills rows/count the way the real repository would for one leg
 func stubSearch(repo *mock.FlightSearchRepositoryMock, rows entity.FlightScheduleFareList, total int64) {
 	repo.SearchFunc = func(ctx context.Context, db *gorm.DB, out *entity.FlightScheduleFareList, count *int64, originCode, destinationCode string, date time.Time, cabinClass, sort string, passengers, page, size int) error {
 		*out = rows

@@ -22,10 +22,6 @@ const (
 	BookingStatusRefunded       BookingStatus = "REFUNDED"
 )
 
-// The reason BookingPaymentStatus is the mock-gateway state, tracked separately from is because
-// the booking lifecycle so a FAILED attempt stays distinguishable from a
-// never-attempted (UNPAID) hold. F10 adds REFUNDED for a paid-then-cancelled
-// booking; the enum name is shared with the lifecycle REFUNDED state.
 type BookingPaymentStatus string
 
 const (

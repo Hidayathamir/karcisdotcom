@@ -14,26 +14,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// The reason Sort values accepted by Search. The usecase validates against the same is because
-// set (dto.FlightSort*); keep the two in sync.
 const (
 	FlightSearchSortPrice     = "price"
 	FlightSearchSortDuration  = "duration"
 	FlightSearchSortDeparture = "departure"
 )
 
-// The reason Search returns one page of priced schedules departing on the calendar date is because
-// plus the unpaged total. The window keeps the offset carried by date, so an
-// RFC3339 date with an offset matches that local calendar day; a plain
-// YYYY-MM-DD date parses as UTC and its window is the UTC day (with no
-// airport-timezone data, departures before 07:00 at +07 fall on the prior
-// UTC day — accepted mock limitation, seeded flights depart >= 07:15 local).
-// An unknown route simply matches nothing —
-// the caller must not turn an empty result into an error. sort is one of
-// price|duration|departure; the ORDER BY fragment is built from column
-// constants, never from raw input.
 func (r *FlightSearchRepositoryImpl) Search(ctx context.Context, db *gorm.DB, rows *entity.FlightScheduleFareList, count *int64, originCode, destinationCode string, date time.Time, cabinClass, sort string, passengers, page, size int) error {
-	// The reason [from, to) keeps the caller's offset is because it must cover that local calendar day
 	from := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, date.Location())
 	to := from.AddDate(0, 0, 1)
 
@@ -52,7 +39,6 @@ func (r *FlightSearchRepositoryImpl) Search(ctx context.Context, db *gorm.DB, ro
 		Where(schedules+"."+column.DepartureAt.Str()+" >= ?", from).
 		Where(schedules+"."+column.DepartureAt.Str()+" < ?", to).
 		Where(fares+"."+column.CabinClass.Str()+" = ?", cabinClass).
-		// The reason under-seated fares are filtered out is because a fare that cannot seat the whole party must not be offered
 		Where(fares+"."+column.SeatsLeft.Str()+" >= ?", passengers).
 		Where(schedules + "." + column.DeletedAt.Str() + " IS NULL").
 		Where(fares + "." + column.DeletedAt.Str() + " IS NULL")

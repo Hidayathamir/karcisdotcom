@@ -1,8 +1,5 @@
 package dto
 
-// The reason CancelBookingRequest is the input for POST /api/orders/{code}/cancel is because
-// UserID and Code come from the token and the path, never the body. Reason
-// is required: at least 1 character after trimming, at most 500.
 type CancelBookingRequest struct {
 	UserID int64  `json:"-"      validate:"required,min=1"`
 	Code   string `json:"-"      validate:"required"`

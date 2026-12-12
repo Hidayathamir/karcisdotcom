@@ -59,8 +59,6 @@ func (c *BookingController) Create(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).Create")
 	}
-	// The reason The booking belongs to the authenticated user; a body user_id is never is because
-	// trusted, so one user cannot book in another user's name.
 	req.UserID = userAuth.ID
 
 	res, err := c.Usecase.Create(ctx.UserContext(), req)
@@ -104,7 +102,6 @@ func (c *BookingController) AddPassengers(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).AddPassengers")
 	}
-	// The reason owner and code come from the token and the path is because the body is client-controlled and must never name another user's booking
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
@@ -215,7 +212,6 @@ func (c *BookingController) MockPayment(ctx *fiber.Ctx) error {
 			return errkit.AddFuncName(err, "http.(*BookingController).MockPayment")
 		}
 	}
-	// The reason owner and code come from the token and the path is because the body is client-controlled and must never name another user's booking
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 
@@ -256,8 +252,6 @@ func (c *BookingController) ListOrders(ctx *fiber.Ctx) error {
 		UserID: userAuth.ID,
 		Status: ctx.Query("status"),
 	}
-	// The reason Owner comes from the token, never the query; page/size parse here so a is because
-	// non-numeric value is a 400 instead of a silent default.
 	if raw := ctx.Query("page"); raw != "" {
 		page, err := strconv.Atoi(raw)
 		if err != nil {
@@ -349,7 +343,6 @@ func (c *BookingController) CancelBooking(ctx *fiber.Ctx) error {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*BookingController).CancelBooking")
 	}
-	// The reason owner and code come from the token and the path is because the body is client-controlled and must never name another user's booking
 	req.UserID = userAuth.ID
 	req.Code = ctx.Params("code")
 

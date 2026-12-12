@@ -7,8 +7,6 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 )
 
-// The reason MockPayment charges the booking snapshot total through the simulated is because
-// gateway. This is the sole allow site for mock payments; no real gateway.
 func EntityBookingToDtoMockPaymentResponse(booking entity.Booking, res *dto.MockPaymentResponse) {
 	res.Code = booking.Code
 	res.Status = string(booking.Status)
@@ -20,9 +18,6 @@ func EntityBookingToDtoMockPaymentResponse(booking entity.Booking, res *dto.Mock
 	res.HoldExpiresAt = booking.HoldExpiresAt
 }
 
-// The reason EntityBookingToDtoCancelBookingResponse maps a cancelled booking to the is because
-// cancel outcome. Timestamps render RFC3339; an empty time stays empty on
-// the unpaid path (RefundedAt never set).
 func EntityBookingToDtoCancelBookingResponse(booking entity.Booking, res *dto.CancelBookingResponse) {
 	res.Code = booking.Code
 	res.Status = string(booking.Status)

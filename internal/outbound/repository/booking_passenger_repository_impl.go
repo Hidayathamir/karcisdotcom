@@ -9,8 +9,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// The reason CreateBatch inserts the whole append in the caller's transaction, so a is because
-// partial roster can never commit.
 func (r *BookingPassengerRepositoryImpl) CreateBatch(ctx context.Context, db *gorm.DB, passengers *entity.BookingPassengerList) error {
 	err := db.WithContext(ctx).Create(passengers).Error
 	if err != nil {
