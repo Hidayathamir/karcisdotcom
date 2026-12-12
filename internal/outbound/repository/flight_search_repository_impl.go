@@ -7,25 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/table"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ FlightSearchRepository = &FlightSearchRepositoryImpl{}
-
-type FlightSearchRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewFlightSearchRepository(cfg *config.Config) *FlightSearchRepositoryImpl {
-	return &FlightSearchRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 // Sort values accepted by Search. The usecase validates against the same
 // set (dto.FlightSort*); keep the two in sync.

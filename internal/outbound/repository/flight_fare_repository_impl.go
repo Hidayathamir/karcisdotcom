@@ -6,25 +6,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/table"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ FlightFareRepository = &FlightFareRepositoryImpl{}
-
-type FlightFareRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewFlightFareRepository(cfg *config.Config) *FlightFareRepositoryImpl {
-	return &FlightFareRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 // FindFare returns the cheapest fare for scheduleID in cabinClass, optionally
 // restricted to the calendar day of date. It never filters on seats_left:

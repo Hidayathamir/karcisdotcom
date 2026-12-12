@@ -4,24 +4,11 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ FareClassRepository = &FareClassRepositoryImpl{}
-
-type FareClassRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewFareClassRepository(cfg *config.Config) *FareClassRepositoryImpl {
-	return &FareClassRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *FareClassRepositoryImpl) Create(ctx context.Context, db *gorm.DB, fareClass *entity.FareClass) error {
 	err := db.WithContext(ctx).Create(fareClass).Error

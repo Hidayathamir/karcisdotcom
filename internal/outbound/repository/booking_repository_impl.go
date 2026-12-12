@@ -5,25 +5,12 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ BookingRepository = &BookingRepositoryImpl{}
-
-type BookingRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewBookingRepository(cfg *config.Config) *BookingRepositoryImpl {
-	return &BookingRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *BookingRepositoryImpl) Create(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
 	err := db.WithContext(ctx).Create(booking).Error

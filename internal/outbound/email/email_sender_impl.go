@@ -6,22 +6,9 @@ import (
 	"net/smtp"
 	"strings"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 )
-
-var _ Sender = &SenderImpl{}
-
-type SenderImpl struct {
-	Cfg *config.Config
-}
-
-func NewSender(cfg *config.Config) *SenderImpl {
-	return &SenderImpl{
-		Cfg: cfg,
-	}
-}
 
 // SendVerificationEmail delivers a verification link over SMTP. Mailpit listens
 // on the configured host:port and captures the message; no auth/TLS is needed

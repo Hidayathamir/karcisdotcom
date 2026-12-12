@@ -4,30 +4,14 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
-	"github.com/Hidayathamir/karcisdotcom/internal/outbound/repository"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/topic"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"github.com/Hidayathamir/karcisdotcom/pkg/logkit"
 	"github.com/Hidayathamir/karcisdotcom/pkg/telemetry"
 	"gorm.io/gorm"
 )
-
-var _ EmailProducer = &EmailProducerImpl{}
-
-type EmailProducerImpl struct {
-	Cfg              *config.Config
-	OutboxRepository repository.OutboxRepository
-}
-
-func NewEmailProducer(cfg *config.Config, outboxRepository repository.OutboxRepository) *EmailProducerImpl {
-	return &EmailProducerImpl{
-		Cfg:              cfg,
-		OutboxRepository: outboxRepository,
-	}
-}
 
 func (p *EmailProducerImpl) SendVerificationEmail(ctx context.Context, db *gorm.DB, event *dto.EmailVerificationEvent) error {
 	err := p.send(ctx, db, topic.EmailVerification, event)

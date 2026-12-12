@@ -4,24 +4,11 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ AirlineRepository = &AirlineRepositoryImpl{}
-
-type AirlineRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewAirlineRepository(cfg *config.Config) *AirlineRepositoryImpl {
-	return &AirlineRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *AirlineRepositoryImpl) Create(ctx context.Context, db *gorm.DB, airline *entity.Airline) error {
 	err := db.WithContext(ctx).Create(airline).Error

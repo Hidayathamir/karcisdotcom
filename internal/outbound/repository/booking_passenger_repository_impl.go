@@ -3,24 +3,11 @@ package repository
 import (
 	"context"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ BookingPassengerRepository = &BookingPassengerRepositoryImpl{}
-
-type BookingPassengerRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewBookingPassengerRepository(cfg *config.Config) *BookingPassengerRepositoryImpl {
-	return &BookingPassengerRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 // CreateBatch inserts the whole append in the caller's transaction, so a
 // partial roster can never commit.

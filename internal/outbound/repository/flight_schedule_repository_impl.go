@@ -5,24 +5,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ FlightScheduleRepository = &FlightScheduleRepositoryImpl{}
-
-type FlightScheduleRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewFlightScheduleRepository(cfg *config.Config) *FlightScheduleRepositoryImpl {
-	return &FlightScheduleRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *FlightScheduleRepositoryImpl) Create(ctx context.Context, db *gorm.DB, schedule *entity.FlightSchedule) error {
 	err := db.WithContext(ctx).Create(schedule).Error

@@ -5,24 +5,11 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ UserRepository = &UserRepositoryImpl{}
-
-type UserRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewUserRepository(cfg *config.Config) *UserRepositoryImpl {
-	return &UserRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *UserRepositoryImpl) Create(ctx context.Context, db *gorm.DB, user *entity.User) error {
 	err := db.WithContext(ctx).Create(user).Error
