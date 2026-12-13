@@ -29,41 +29,58 @@ func recordWithKey(key string) *kgo.Record {
 	}
 }
 
-func TestIdempotencyHandlerSingle_HandlerErrorDeletesRow_AndRedeliveryExecutes(t *testing.T) {
+func TestIdempotencyHandlerSinglePostInsert_HandlerError_NoInsert_RedeliveryExecutes(t *testing.T) {
 	usecase := fakeUsecase(t)
-	rows := map[string]bool{}
-	usecase.InsertIfNotExistsFunc = func(_ context.Context, key string, _ string, _ string, _ int32, _ int64) (bool, error) {
-		if rows[key] {
-			return false, nil
-		}
-		rows[key] = true
+	inserts := 0
+	usecase.InsertIfNotExistsFunc = func(_ context.Context, _ string, _ string, _ string, _ int32, _ int64) (bool, error) {
+		inserts++
 		return true, nil
 	}
-	usecase.DeleteFunc = func(_ context.Context, key string, _ string) error {
-		delete(rows, key)
-		return nil
-	}
-
 	failNext := true
 	runs := 0
-	handler := messaging.IdempotencyHandlerSingle(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error {
+	handler := messaging.IdempotencyHandlerSinglePostInsert(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error {
 		runs++
 		if failNext {
 			failNext = false
-			return errors.New("handler boom")
+			return errors.New("smtp boom")
 		}
 		return nil
 	})
-
 	record := recordWithKey("key-1")
 	require.Error(t, handler(context.Background(), record))
-	assert.False(t, rows["key-1"], "failed handler must clear its de-dup row")
-
+	assert.Equal(t, 0, inserts, "handler error writes no de-dup row")
 	require.NoError(t, handler(context.Background(), record))
-	assert.Equal(t, 2, runs, "redelivery after handler failure must execute, not duplicate-skip")
+	assert.Equal(t, 2, runs, "redelivery after handler failure must re-run handler")
+	assert.Equal(t, 1, inserts)
 }
 
-func TestIdempotencyHandlerSingle_HandlerSuccessKeepsRow_AndDuplicateSkips(t *testing.T) {
+func TestIdempotencyHandlerSinglePostInsert_HandlerPanic_NoInsert(t *testing.T) {
+	usecase := fakeUsecase(t)
+	inserts := 0
+	usecase.InsertIfNotExistsFunc = func(_ context.Context, _ string, _ string, _ string, _ int32, _ int64) (bool, error) {
+		inserts++
+		return true, nil
+	}
+	handler := messaging.IdempotencyHandlerSinglePostInsert(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error {
+		panic("crash before send")
+	})
+	assert.Panics(t, func() { _ = handler(context.Background(), recordWithKey("key-2")) })
+	assert.Equal(t, 0, inserts, "panic before insert writes no row; redelivery re-runs")
+}
+
+func TestIdempotencyHandlerSinglePostInsert_Success_InsertsOnce(t *testing.T) {
+	usecase := fakeUsecase(t)
+	inserts := 0
+	usecase.InsertIfNotExistsFunc = func(_ context.Context, _ string, _ string, _ string, _ int32, _ int64) (bool, error) {
+		inserts++
+		return true, nil
+	}
+	handler := messaging.IdempotencyHandlerSinglePostInsert(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error { return nil })
+	require.NoError(t, handler(context.Background(), recordWithKey("key-3")))
+	assert.Equal(t, 1, inserts)
+}
+
+func TestIdempotencyHandlerSinglePostInsert_DuplicateAfterSuccess_RerunsHandler(t *testing.T) {
 	usecase := fakeUsecase(t)
 	rows := map[string]bool{}
 	usecase.InsertIfNotExistsFunc = func(_ context.Context, key string, _ string, _ string, _ int32, _ int64) (bool, error) {
@@ -73,82 +90,38 @@ func TestIdempotencyHandlerSingle_HandlerSuccessKeepsRow_AndDuplicateSkips(t *te
 		rows[key] = true
 		return true, nil
 	}
-	usecase.DeleteFunc = func(_ context.Context, _ string, _ string) error {
-		require.Fail(t, "successful handler must not delete the de-dup row")
-		return nil
-	}
-
 	runs := 0
-	handler := messaging.IdempotencyHandlerSingle(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error {
+	handler := messaging.IdempotencyHandlerSinglePostInsert(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error {
 		runs++
 		return nil
 	})
-
-	record := recordWithKey("key-2")
+	record := recordWithKey("key-4")
 	require.NoError(t, handler(context.Background(), record))
+	require.NoError(t, handler(context.Background(), record))
+	assert.Equal(t, 2, runs, "post-insert always runs handler first; duplicate re-sends (stable Message-ID dedupes at provider)")
+}
+
+func TestIdempotencyHandlerSinglePostInsert_InsertFailsAfterSend_FailOpenNil(t *testing.T) {
+	usecase := fakeUsecase(t)
+	usecase.InsertIfNotExistsFunc = func(_ context.Context, _ string, _ string, _ string, _ int32, _ int64) (bool, error) {
+		return false, errors.New("db boom")
+	}
+	handler := messaging.IdempotencyHandlerSinglePostInsert(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error { return nil })
+	require.NoError(t, handler(context.Background(), recordWithKey("key-5")))
+}
+
+func TestIdempotencyHandlerSinglePostInsert_MissingKey_BareHandler(t *testing.T) {
+	usecase := fakeUsecase(t)
+	usecase.InsertIfNotExistsFunc = func(_ context.Context, _ string, _ string, _ string, _ int32, _ int64) (bool, error) {
+		require.Fail(t, "missing key must not insert")
+		return true, nil
+	}
+	runs := 0
+	handler := messaging.IdempotencyHandlerSinglePostInsert(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error {
+		runs++
+		return nil
+	})
+	record := &kgo.Record{Topic: "email.verification", Offset: 5}
 	require.NoError(t, handler(context.Background(), record))
 	assert.Equal(t, 1, runs)
-}
-
-func TestIdempotencyHandlerSingle_DeleteFailureStillReturnsHandlerError(t *testing.T) {
-	usecase := fakeUsecase(t)
-	usecase.InsertIfNotExistsFunc = func(_ context.Context, _ string, _ string, _ string, _ int32, _ int64) (bool, error) {
-		return true, nil
-	}
-	usecase.DeleteFunc = func(_ context.Context, _ string, _ string) error {
-		return errors.New("delete boom")
-	}
-
-	handlerErr := errors.New("handler boom")
-	handler := messaging.IdempotencyHandlerSingle(usecase, "group-a", func(_ context.Context, _ *kgo.Record) error {
-		return handlerErr
-	})
-
-	assert.ErrorIs(t, handler(context.Background(), recordWithKey("key-3")), handlerErr)
-}
-
-func TestIdempotencyHandlerBatch_HandlerErrorDeletesAttemptedRows(t *testing.T) {
-	usecase := fakeUsecase(t)
-	rows := map[string]bool{}
-	usecase.InsertIfNotExistsFunc = func(_ context.Context, key string, _ string, _ string, _ int32, _ int64) (bool, error) {
-		if rows[key] {
-			return false, nil
-		}
-		rows[key] = true
-		return true, nil
-	}
-	deleted := []string{}
-	usecase.DeleteFunc = func(_ context.Context, key string, _ string) error {
-		delete(rows, key)
-		deleted = append(deleted, key)
-		return nil
-	}
-
-	handler := messaging.IdempotencyHandlerBatch(usecase, "group-b", func(_ context.Context, _ []*kgo.Record) error {
-		return errors.New("batch boom")
-	})
-
-	batch := []*kgo.Record{recordWithKey("key-4"), recordWithKey("key-5")}
-	require.Error(t, handler(context.Background(), batch))
-	assert.ElementsMatch(t, []string{"key-4", "key-5"}, deleted)
-	assert.Empty(t, rows)
-}
-
-func TestIdempotencyHandlerBatch_HandlerSuccessKeepsRows(t *testing.T) {
-	usecase := fakeUsecase(t)
-	usecase.InsertIfNotExistsFunc = func(_ context.Context, _ string, _ string, _ string, _ int32, _ int64) (bool, error) {
-		return true, nil
-	}
-	usecase.DeleteFunc = func(_ context.Context, _ string, _ string) error {
-		require.Fail(t, "successful batch must not delete de-dup rows")
-		return nil
-	}
-
-	handler := messaging.IdempotencyHandlerBatch(usecase, "group-b", func(_ context.Context, records []*kgo.Record) error {
-		assert.Len(t, records, 2)
-		return nil
-	})
-
-	batch := []*kgo.Record{recordWithKey("key-6"), recordWithKey("key-7")}
-	require.NoError(t, handler(context.Background(), batch))
 }

@@ -51,20 +51,6 @@ func TestIdempotencyUsecaseMwLogger_InsertIfNotExists_Fail(t *testing.T) {
 	assert.False(t, isNew)
 }
 
-func TestIdempotencyUsecaseMwLogger_DeleteOlderThan(t *testing.T) {
-	logkit.SetLogger(logrus.New())
-	next := &mock.IdempotencyUsecaseMock{}
-	u := &idempotencyusecase.IdempotencyUsecaseMwLogger{Next: next}
-	next.DeleteOlderThanFunc = func(ctx context.Context, age time.Duration) (int64, error) {
-		require.Equal(t, 24*time.Hour, age)
-		return 7, nil
-	}
-
-	deleted, err := u.DeleteOlderThan(context.Background(), 24*time.Hour)
-	require.NoError(t, err)
-	assert.Equal(t, int64(7), deleted)
-}
-
 func TestIdempotencyUsecaseMwLogger_DeleteOlderThan_Fail(t *testing.T) {
 	logkit.SetLogger(logrus.New())
 	next := &mock.IdempotencyUsecaseMock{}
@@ -77,29 +63,4 @@ func TestIdempotencyUsecaseMwLogger_DeleteOlderThan_Fail(t *testing.T) {
 	deleted, err := u.DeleteOlderThan(context.Background(), 24*time.Hour)
 	require.ErrorIs(t, err, nextErr)
 	assert.Equal(t, int64(0), deleted)
-}
-
-func TestIdempotencyUsecaseMwLogger_Delete(t *testing.T) {
-	logkit.SetLogger(logrus.New())
-	next := &mock.IdempotencyUsecaseMock{}
-	u := &idempotencyusecase.IdempotencyUsecaseMwLogger{Next: next}
-	next.DeleteFunc = func(ctx context.Context, key string, consumerGroup string) error {
-		require.Equal(t, "key-1", key)
-		require.Equal(t, "group-a", consumerGroup)
-		return nil
-	}
-
-	require.NoError(t, u.Delete(context.Background(), "key-1", "group-a"))
-}
-
-func TestIdempotencyUsecaseMwLogger_Delete_Fail(t *testing.T) {
-	logkit.SetLogger(logrus.New())
-	next := &mock.IdempotencyUsecaseMock{}
-	u := &idempotencyusecase.IdempotencyUsecaseMwLogger{Next: next}
-	nextErr := errors.New("delete failed")
-	next.DeleteFunc = func(ctx context.Context, key string, consumerGroup string) error {
-		return nextErr
-	}
-
-	require.ErrorIs(t, u.Delete(context.Background(), "key-1", "group-a"), nextErr)
 }

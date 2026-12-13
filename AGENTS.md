@@ -256,9 +256,9 @@ Pointers to the deep-dive skills. Load the skill when you need the detail.
 
 ## Idempotency
 
-Kafka consumers are **at-least-once**, so every message carries an **`x-idempotency-key` header** and nearly every handler in `route_messaging.go` is wrapped by a de-dup decorator (skipped duplicates commit the offset, no retry/DLQ; the wrapper is fail-open; run `make run-workeridempotencycleaner` in production).
+Kafka consumers are **at-least-once**, so every message carries an **`x-idempotency-key` header** and the email handler in `route_messaging.go` is wrapped by a post-insert de-dup decorator (handler runs first, row written on success, so a handler error re-runs on redelivery; a duplicate re-sends but the stable Message-ID guards the effect; the wrapper is fail-open. No DB-write consumer exists in karcis, so the template's same-tx `RunDedupeTx` is not ported — see `docs/idempotency-tx-sync-decision.md`. Run `make run-workeridempotencycleaner` in production).
 
-**Enforced** via `make check-rules` (`scripts/checkrules`): every `ConsumeEventSingle`/`ConsumeEventBatch`/`ConsumeEventRetry` call in `route_messaging.go` must pass a handler wrapped by `messaging.IdempotencyHandlerSingle`/`Batch`. Inherently idempotent consumers (the Elasticsearch sync ones) are allowlisted in `checkConsumerIdempotency`.
+**Enforced** via `make check-rules` (`scripts/checkrules`): every `ConsumeEventSingle`/`ConsumeEventBatch`/`ConsumeEventRetry` call in `route_messaging.go` must pass a handler wrapped by `messaging.IdempotencyHandlerSinglePostInsert`. Inherently idempotent consumers (the Elasticsearch sync ones) are allowlisted in `checkConsumerIdempotency`.
 
 Full detail — the table, wrapper functions, and behavior: the `idempotency` skill.
 
