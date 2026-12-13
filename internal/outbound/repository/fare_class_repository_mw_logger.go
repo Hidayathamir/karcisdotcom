@@ -112,3 +112,40 @@ func (r *FareClassRepositoryMwLogger) FindAll(ctx context.Context, db *gorm.DB, 
 
 	return err
 }
+
+func (r *FareClassRepositoryMwLogger) TryDecrementSeats(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	ok, err := retrykit.DBRetryWithData(ctx, func() (bool, error) {
+		return r.Next.TryDecrementSeats(ctx, db, fareClassID, seats)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"fare_class_id": fareClassID,
+		"seats":         seats,
+		"claimed":       ok,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return ok, err
+}
+
+func (r *FareClassRepositoryMwLogger) ReturnSeats(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.ReturnSeats(ctx, db, fareClassID, seats)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"fare_class_id": fareClassID,
+		"seats":         seats,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}

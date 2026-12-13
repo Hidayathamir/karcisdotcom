@@ -57,3 +57,36 @@ func (r *FareClassRepositoryImpl) FindAll(ctx context.Context, db *gorm.DB, fare
 	}
 	return nil
 }
+
+// TryDecrementSeats claims seats with one conditional update: Postgres
+// serializes writers on the fare row and rechecks seats_left >= seats on
+// the newest version, so concurrent claims cannot oversell. RowsAffected 0
+// (sold out or missing fare) reports false with a nil error.
+func (r *FareClassRepositoryImpl) TryDecrementSeats(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+	idQuery, idArg := column.ID.Eq(fareClassID)
+	seatQuery := column.SeatsLeft.Str() + " >= ?"
+	result := db.WithContext(ctx).Model(&entity.FareClass{}).
+		Where(idQuery, idArg).Where(seatQuery, seats).
+		UpdateColumn(column.SeatsLeft.Str(), gorm.Expr(column.SeatsLeft.Str()+" - ?", seats))
+	if result.Error != nil {
+		return false, errkit.AddFuncName(result.Error, "repository.(*FareClassRepositoryImpl).TryDecrementSeats")
+	}
+	return result.RowsAffected > 0, nil
+}
+
+// ReturnSeats gives claimed seats back. The caller guarantees exactly-once
+// (it runs in the transaction that wins the booking's exit transition);
+// fares have no capacity column, so no upper bound is enforced here. A
+// missing or soft-deleted fare is a no-op: the seats are gone with the fare,
+// and failing would wedge cancel/expiry for that booking forever (a wedged
+// oldest-first sweeper batch starves every later booking).
+func (r *FareClassRepositoryImpl) ReturnSeats(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+	idQuery, idArg := column.ID.Eq(fareClassID)
+	result := db.WithContext(ctx).Model(&entity.FareClass{}).
+		Where(idQuery, idArg).
+		UpdateColumn(column.SeatsLeft.Str(), gorm.Expr(column.SeatsLeft.Str()+" + ?", seats))
+	if result.Error != nil {
+		return errkit.AddFuncName(result.Error, "repository.(*FareClassRepositoryImpl).ReturnSeats")
+	}
+	return nil
+}

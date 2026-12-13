@@ -1,6 +1,7 @@
 package bookingusecase_test
 
 import (
+	"context"
 	"database/sql"
 	"testing"
 	"time"
@@ -29,6 +30,28 @@ func newFakeDB(t *testing.T) (gormDB *gorm.DB, sqlMockDB sqlmock.Sqlmock) {
 	return gormDB, sqlMockDB
 }
 
+func defaultFareClassRepo() *mock.FareClassRepositoryMock {
+	repo := &mock.FareClassRepositoryMock{}
+	repo.TryDecrementSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+		return true, nil
+	}
+	repo.ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+		return nil
+	}
+	return repo
+}
+
+// newBookingUsecaseWithFareClass also returns the fare-class mock so seat
+// tests can assert on decrement/return calls.
+func newBookingUsecaseWithFareClass(t *testing.T) (*bookingusecase.BookingUsecaseImpl, *mock.BookingRepositoryMock, *mock.FlightFareRepositoryMock, *mock.FareClassRepositoryMock, sqlmock.Sqlmock) {
+	t.Helper()
+
+	u, bookingRepo, fareRepo, sqlMockDB := newBookingUsecase(t)
+	fareClassRepo := defaultFareClassRepo()
+	u.FareClassRepository = fareClassRepo
+	return u, bookingRepo, fareRepo, fareClassRepo, sqlMockDB
+}
+
 func newBookingUsecase(t *testing.T) (*bookingusecase.BookingUsecaseImpl, *mock.BookingRepositoryMock, *mock.FlightFareRepositoryMock, sqlmock.Sqlmock) {
 	t.Helper()
 
@@ -40,6 +63,7 @@ func newBookingUsecase(t *testing.T) (*bookingusecase.BookingUsecaseImpl, *mock.
 		DB:                   gormDB,
 		BookingRepository:    bookingRepo,
 		FlightFareRepository: fareRepo,
+		FareClassRepository:  defaultFareClassRepo(),
 	}
 
 	return u, bookingRepo, fareRepo, sqlMockDB
@@ -56,6 +80,7 @@ func newBookingPaymentUsecase(t *testing.T) (*bookingusecase.BookingUsecaseImpl,
 		DB:                         gormDB,
 		BookingRepository:          bookingRepo,
 		BookingPassengerRepository: passengerRepo,
+		FareClassRepository:        defaultFareClassRepo(),
 	}
 
 	return u, bookingRepo, passengerRepo, sqlMockDB
@@ -72,6 +97,7 @@ func newBookingPassengerUsecase(t *testing.T) (*bookingusecase.BookingUsecaseImp
 		DB:                         gormDB,
 		BookingRepository:          bookingRepo,
 		BookingPassengerRepository: passengerRepo,
+		FareClassRepository:        defaultFareClassRepo(),
 	}
 
 	return u, bookingRepo, passengerRepo, sqlMockDB

@@ -2,6 +2,7 @@ package bookingusecase
 
 import (
 	"context"
+	"time"
 
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
 	"github.com/Hidayathamir/karcisdotcom/pkg/logkit"
@@ -149,4 +150,21 @@ func (u *BookingUsecaseMwLogger) CancelBooking(ctx context.Context, req dto.Canc
 	logkit.LogMw(ctx, fields, err)
 
 	return res, err
+}
+
+func (u *BookingUsecaseMwLogger) ExpireHolds(ctx context.Context, now time.Time, limit int) (int64, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	count, err := u.Next.ExpireHolds(ctx, now, limit)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"now":     now,
+		"limit":   limit,
+		"expired": count,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return count, err
 }

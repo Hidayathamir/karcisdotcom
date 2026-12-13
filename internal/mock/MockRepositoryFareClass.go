@@ -36,6 +36,12 @@ var _ repository.FareClassRepository = &FareClassRepositoryMock{}
 //			FindByScheduleIDFunc: func(ctx context.Context, db *gorm.DB, fareClasses *entity.FareClassList, scheduleID int64) error {
 //				panic("mock out the FindByScheduleID method")
 //			},
+//			ReturnSeatsFunc: func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+//				panic("mock out the ReturnSeats method")
+//			},
+//			TryDecrementSeatsFunc: func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+//				panic("mock out the TryDecrementSeats method")
+//			},
 //		}
 //
 //		// use mockedFareClassRepository in code that requires repository.FareClassRepository
@@ -57,6 +63,12 @@ type FareClassRepositoryMock struct {
 
 	// FindByScheduleIDFunc mocks the FindByScheduleID method.
 	FindByScheduleIDFunc func(ctx context.Context, db *gorm.DB, fareClasses *entity.FareClassList, scheduleID int64) error
+
+	// ReturnSeatsFunc mocks the ReturnSeats method.
+	ReturnSeatsFunc func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error
+
+	// TryDecrementSeatsFunc mocks the TryDecrementSeats method.
+	TryDecrementSeatsFunc func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error)
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -115,12 +127,36 @@ type FareClassRepositoryMock struct {
 			// ScheduleID is the scheduleID argument value.
 			ScheduleID int64
 		}
+		// ReturnSeats holds details about calls to the ReturnSeats method.
+		ReturnSeats []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// FareClassID is the fareClassID argument value.
+			FareClassID int64
+			// Seats is the seats argument value.
+			Seats int
+		}
+		// TryDecrementSeats holds details about calls to the TryDecrementSeats method.
+		TryDecrementSeats []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// FareClassID is the fareClassID argument value.
+			FareClassID int64
+			// Seats is the seats argument value.
+			Seats int
+		}
 	}
 	lockCreate                 sync.RWMutex
 	lockFindAll                sync.RWMutex
 	lockFindByID               sync.RWMutex
 	lockFindByScheduleAndCabin sync.RWMutex
 	lockFindByScheduleID       sync.RWMutex
+	lockReturnSeats            sync.RWMutex
+	lockTryDecrementSeats      sync.RWMutex
 }
 
 // Create calls CreateFunc.
@@ -340,5 +376,93 @@ func (mock *FareClassRepositoryMock) FindByScheduleIDCalls() []struct {
 	mock.lockFindByScheduleID.RLock()
 	calls = mock.calls.FindByScheduleID
 	mock.lockFindByScheduleID.RUnlock()
+	return calls
+}
+
+// ReturnSeats calls ReturnSeatsFunc.
+func (mock *FareClassRepositoryMock) ReturnSeats(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+	if mock.ReturnSeatsFunc == nil {
+		panic("FareClassRepositoryMock.ReturnSeatsFunc: method is nil but FareClassRepository.ReturnSeats was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		FareClassID int64
+		Seats       int
+	}{
+		Ctx:         ctx,
+		Db:          db,
+		FareClassID: fareClassID,
+		Seats:       seats,
+	}
+	mock.lockReturnSeats.Lock()
+	mock.calls.ReturnSeats = append(mock.calls.ReturnSeats, callInfo)
+	mock.lockReturnSeats.Unlock()
+	return mock.ReturnSeatsFunc(ctx, db, fareClassID, seats)
+}
+
+// ReturnSeatsCalls gets all the calls that were made to ReturnSeats.
+// Check the length with:
+//
+//	len(mockedFareClassRepository.ReturnSeatsCalls())
+func (mock *FareClassRepositoryMock) ReturnSeatsCalls() []struct {
+	Ctx         context.Context
+	Db          *gorm.DB
+	FareClassID int64
+	Seats       int
+} {
+	var calls []struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		FareClassID int64
+		Seats       int
+	}
+	mock.lockReturnSeats.RLock()
+	calls = mock.calls.ReturnSeats
+	mock.lockReturnSeats.RUnlock()
+	return calls
+}
+
+// TryDecrementSeats calls TryDecrementSeatsFunc.
+func (mock *FareClassRepositoryMock) TryDecrementSeats(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+	if mock.TryDecrementSeatsFunc == nil {
+		panic("FareClassRepositoryMock.TryDecrementSeatsFunc: method is nil but FareClassRepository.TryDecrementSeats was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		FareClassID int64
+		Seats       int
+	}{
+		Ctx:         ctx,
+		Db:          db,
+		FareClassID: fareClassID,
+		Seats:       seats,
+	}
+	mock.lockTryDecrementSeats.Lock()
+	mock.calls.TryDecrementSeats = append(mock.calls.TryDecrementSeats, callInfo)
+	mock.lockTryDecrementSeats.Unlock()
+	return mock.TryDecrementSeatsFunc(ctx, db, fareClassID, seats)
+}
+
+// TryDecrementSeatsCalls gets all the calls that were made to TryDecrementSeats.
+// Check the length with:
+//
+//	len(mockedFareClassRepository.TryDecrementSeatsCalls())
+func (mock *FareClassRepositoryMock) TryDecrementSeatsCalls() []struct {
+	Ctx         context.Context
+	Db          *gorm.DB
+	FareClassID int64
+	Seats       int
+} {
+	var calls []struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		FareClassID int64
+		Seats       int
+	}
+	mock.lockTryDecrementSeats.RLock()
+	calls = mock.calls.TryDecrementSeats
+	mock.lockTryDecrementSeats.RUnlock()
 	return calls
 }

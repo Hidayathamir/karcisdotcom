@@ -8,6 +8,7 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
 	"github.com/Hidayathamir/karcisdotcom/internal/usecase/bookingusecase"
 	"sync"
+	"time"
 )
 
 // Ensure, that BookingUsecaseMock does implement bookingusecase.BookingUsecase.
@@ -28,6 +29,9 @@ var _ bookingusecase.BookingUsecase = &BookingUsecaseMock{}
 //			},
 //			CreateFunc: func(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error) {
 //				panic("mock out the Create method")
+//			},
+//			ExpireHoldsFunc: func(ctx context.Context, now time.Time, limit int) (int64, error) {
+//				panic("mock out the ExpireHolds method")
 //			},
 //			GetETicketFunc: func(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error) {
 //				panic("mock out the GetETicket method")
@@ -59,6 +63,9 @@ type BookingUsecaseMock struct {
 
 	// CreateFunc mocks the Create method.
 	CreateFunc func(ctx context.Context, req dto.CreateBookingRequest) (dto.CreateBookingResponse, error)
+
+	// ExpireHoldsFunc mocks the ExpireHolds method.
+	ExpireHoldsFunc func(ctx context.Context, now time.Time, limit int) (int64, error)
 
 	// GetETicketFunc mocks the GetETicket method.
 	GetETicketFunc func(ctx context.Context, userID int64, code string) (dto.GetETicketResponse, error)
@@ -97,6 +104,15 @@ type BookingUsecaseMock struct {
 			Ctx context.Context
 			// Req is the req argument value.
 			Req dto.CreateBookingRequest
+		}
+		// ExpireHolds holds details about calls to the ExpireHolds method.
+		ExpireHolds []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Now is the now argument value.
+			Now time.Time
+			// Limit is the limit argument value.
+			Limit int
 		}
 		// GetETicket holds details about calls to the GetETicket method.
 		GetETicket []struct {
@@ -143,6 +159,7 @@ type BookingUsecaseMock struct {
 	lockAddPassengers  sync.RWMutex
 	lockCancelBooking  sync.RWMutex
 	lockCreate         sync.RWMutex
+	lockExpireHolds    sync.RWMutex
 	lockGetETicket     sync.RWMutex
 	lockGetOrder       sync.RWMutex
 	lockListOrders     sync.RWMutex
@@ -255,6 +272,46 @@ func (mock *BookingUsecaseMock) CreateCalls() []struct {
 	mock.lockCreate.RLock()
 	calls = mock.calls.Create
 	mock.lockCreate.RUnlock()
+	return calls
+}
+
+// ExpireHolds calls ExpireHoldsFunc.
+func (mock *BookingUsecaseMock) ExpireHolds(ctx context.Context, now time.Time, limit int) (int64, error) {
+	if mock.ExpireHoldsFunc == nil {
+		panic("BookingUsecaseMock.ExpireHoldsFunc: method is nil but BookingUsecase.ExpireHolds was just called")
+	}
+	callInfo := struct {
+		Ctx   context.Context
+		Now   time.Time
+		Limit int
+	}{
+		Ctx:   ctx,
+		Now:   now,
+		Limit: limit,
+	}
+	mock.lockExpireHolds.Lock()
+	mock.calls.ExpireHolds = append(mock.calls.ExpireHolds, callInfo)
+	mock.lockExpireHolds.Unlock()
+	return mock.ExpireHoldsFunc(ctx, now, limit)
+}
+
+// ExpireHoldsCalls gets all the calls that were made to ExpireHolds.
+// Check the length with:
+//
+//	len(mockedBookingUsecase.ExpireHoldsCalls())
+func (mock *BookingUsecaseMock) ExpireHoldsCalls() []struct {
+	Ctx   context.Context
+	Now   time.Time
+	Limit int
+} {
+	var calls []struct {
+		Ctx   context.Context
+		Now   time.Time
+		Limit int
+	}
+	mock.lockExpireHolds.RLock()
+	calls = mock.calls.ExpireHolds
+	mock.lockExpireHolds.RUnlock()
 	return calls
 }
 

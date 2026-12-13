@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/karcisdotcom/internal/outbound/repository"
 	"gorm.io/gorm"
 	"sync"
+	"time"
 )
 
 // Ensure, that BookingRepositoryMock does implement repository.BookingRepository.
@@ -24,6 +25,9 @@ var _ repository.BookingRepository = &BookingRepositoryMock{}
 //			CreateFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
 //				panic("mock out the Create method")
 //			},
+//			ExpirePendingHoldFunc: func(ctx context.Context, db *gorm.DB, bookingID int64, now time.Time) (bool, error) {
+//				panic("mock out the ExpirePendingHold method")
+//			},
 //			FindByCodeFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string) error {
 //				panic("mock out the FindByCode method")
 //			},
@@ -35,6 +39,9 @@ var _ repository.BookingRepository = &BookingRepositoryMock{}
 //			},
 //			ListByUserIDFunc: func(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page int, size int) error {
 //				panic("mock out the ListByUserID method")
+//			},
+//			ListExpiredPendingHoldsFunc: func(ctx context.Context, db *gorm.DB, rows *entity.BookingList, now time.Time, limit int) error {
+//				panic("mock out the ListExpiredPendingHolds method")
 //			},
 //			UpdateFunc: func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
 //				panic("mock out the Update method")
@@ -49,6 +56,9 @@ type BookingRepositoryMock struct {
 	// CreateFunc mocks the Create method.
 	CreateFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error
 
+	// ExpirePendingHoldFunc mocks the ExpirePendingHold method.
+	ExpirePendingHoldFunc func(ctx context.Context, db *gorm.DB, bookingID int64, now time.Time) (bool, error)
+
 	// FindByCodeFunc mocks the FindByCode method.
 	FindByCodeFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string) error
 
@@ -60,6 +70,9 @@ type BookingRepositoryMock struct {
 
 	// ListByUserIDFunc mocks the ListByUserID method.
 	ListByUserIDFunc func(ctx context.Context, db *gorm.DB, rows *entity.BookingList, count *int64, userID int64, status string, page int, size int) error
+
+	// ListExpiredPendingHoldsFunc mocks the ListExpiredPendingHolds method.
+	ListExpiredPendingHoldsFunc func(ctx context.Context, db *gorm.DB, rows *entity.BookingList, now time.Time, limit int) error
 
 	// UpdateFunc mocks the Update method.
 	UpdateFunc func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error
@@ -74,6 +87,17 @@ type BookingRepositoryMock struct {
 			Db *gorm.DB
 			// Booking is the booking argument value.
 			Booking *entity.Booking
+		}
+		// ExpirePendingHold holds details about calls to the ExpirePendingHold method.
+		ExpirePendingHold []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// BookingID is the bookingID argument value.
+			BookingID int64
+			// Now is the now argument value.
+			Now time.Time
 		}
 		// FindByCode holds details about calls to the FindByCode method.
 		FindByCode []struct {
@@ -131,6 +155,19 @@ type BookingRepositoryMock struct {
 			// Size is the size argument value.
 			Size int
 		}
+		// ListExpiredPendingHolds holds details about calls to the ListExpiredPendingHolds method.
+		ListExpiredPendingHolds []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Rows is the rows argument value.
+			Rows *entity.BookingList
+			// Now is the now argument value.
+			Now time.Time
+			// Limit is the limit argument value.
+			Limit int
+		}
 		// Update holds details about calls to the Update method.
 		Update []struct {
 			// Ctx is the ctx argument value.
@@ -142,10 +179,12 @@ type BookingRepositoryMock struct {
 		}
 	}
 	lockCreate                       sync.RWMutex
+	lockExpirePendingHold            sync.RWMutex
 	lockFindByCode                   sync.RWMutex
 	lockFindByCodeAndUserID          sync.RWMutex
 	lockFindByCodeAndUserIDForUpdate sync.RWMutex
 	lockListByUserID                 sync.RWMutex
+	lockListExpiredPendingHolds      sync.RWMutex
 	lockUpdate                       sync.RWMutex
 }
 
@@ -186,6 +225,50 @@ func (mock *BookingRepositoryMock) CreateCalls() []struct {
 	mock.lockCreate.RLock()
 	calls = mock.calls.Create
 	mock.lockCreate.RUnlock()
+	return calls
+}
+
+// ExpirePendingHold calls ExpirePendingHoldFunc.
+func (mock *BookingRepositoryMock) ExpirePendingHold(ctx context.Context, db *gorm.DB, bookingID int64, now time.Time) (bool, error) {
+	if mock.ExpirePendingHoldFunc == nil {
+		panic("BookingRepositoryMock.ExpirePendingHoldFunc: method is nil but BookingRepository.ExpirePendingHold was just called")
+	}
+	callInfo := struct {
+		Ctx       context.Context
+		Db        *gorm.DB
+		BookingID int64
+		Now       time.Time
+	}{
+		Ctx:       ctx,
+		Db:        db,
+		BookingID: bookingID,
+		Now:       now,
+	}
+	mock.lockExpirePendingHold.Lock()
+	mock.calls.ExpirePendingHold = append(mock.calls.ExpirePendingHold, callInfo)
+	mock.lockExpirePendingHold.Unlock()
+	return mock.ExpirePendingHoldFunc(ctx, db, bookingID, now)
+}
+
+// ExpirePendingHoldCalls gets all the calls that were made to ExpirePendingHold.
+// Check the length with:
+//
+//	len(mockedBookingRepository.ExpirePendingHoldCalls())
+func (mock *BookingRepositoryMock) ExpirePendingHoldCalls() []struct {
+	Ctx       context.Context
+	Db        *gorm.DB
+	BookingID int64
+	Now       time.Time
+} {
+	var calls []struct {
+		Ctx       context.Context
+		Db        *gorm.DB
+		BookingID int64
+		Now       time.Time
+	}
+	mock.lockExpirePendingHold.RLock()
+	calls = mock.calls.ExpirePendingHold
+	mock.lockExpirePendingHold.RUnlock()
 	return calls
 }
 
@@ -386,6 +469,54 @@ func (mock *BookingRepositoryMock) ListByUserIDCalls() []struct {
 	mock.lockListByUserID.RLock()
 	calls = mock.calls.ListByUserID
 	mock.lockListByUserID.RUnlock()
+	return calls
+}
+
+// ListExpiredPendingHolds calls ListExpiredPendingHoldsFunc.
+func (mock *BookingRepositoryMock) ListExpiredPendingHolds(ctx context.Context, db *gorm.DB, rows *entity.BookingList, now time.Time, limit int) error {
+	if mock.ListExpiredPendingHoldsFunc == nil {
+		panic("BookingRepositoryMock.ListExpiredPendingHoldsFunc: method is nil but BookingRepository.ListExpiredPendingHolds was just called")
+	}
+	callInfo := struct {
+		Ctx   context.Context
+		Db    *gorm.DB
+		Rows  *entity.BookingList
+		Now   time.Time
+		Limit int
+	}{
+		Ctx:   ctx,
+		Db:    db,
+		Rows:  rows,
+		Now:   now,
+		Limit: limit,
+	}
+	mock.lockListExpiredPendingHolds.Lock()
+	mock.calls.ListExpiredPendingHolds = append(mock.calls.ListExpiredPendingHolds, callInfo)
+	mock.lockListExpiredPendingHolds.Unlock()
+	return mock.ListExpiredPendingHoldsFunc(ctx, db, rows, now, limit)
+}
+
+// ListExpiredPendingHoldsCalls gets all the calls that were made to ListExpiredPendingHolds.
+// Check the length with:
+//
+//	len(mockedBookingRepository.ListExpiredPendingHoldsCalls())
+func (mock *BookingRepositoryMock) ListExpiredPendingHoldsCalls() []struct {
+	Ctx   context.Context
+	Db    *gorm.DB
+	Rows  *entity.BookingList
+	Now   time.Time
+	Limit int
+} {
+	var calls []struct {
+		Ctx   context.Context
+		Db    *gorm.DB
+		Rows  *entity.BookingList
+		Now   time.Time
+		Limit int
+	}
+	mock.lockListExpiredPendingHolds.RLock()
+	calls = mock.calls.ListExpiredPendingHolds
+	mock.lockListExpiredPendingHolds.RUnlock()
 	return calls
 }
 

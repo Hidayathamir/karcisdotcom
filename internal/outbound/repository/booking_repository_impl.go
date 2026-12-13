@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/column"
@@ -83,4 +84,38 @@ func (r *BookingRepositoryImpl) ListByUserID(ctx context.Context, db *gorm.DB, r
 		return errkit.AddFuncName(err, "repository.(*BookingRepositoryImpl).ListByUserID")
 	}
 	return nil
+}
+
+// ListExpiredPendingHolds lists due PENDING_PAYMENT holds oldest first.
+func (r *BookingRepositoryImpl) ListExpiredPendingHolds(ctx context.Context, db *gorm.DB, rows *entity.BookingList, now time.Time, limit int) error {
+	statusQuery, statusArg := column.Status.Eq(string(entity.BookingStatusPendingPayment))
+	err := db.WithContext(ctx).Model(&entity.Booking{}).
+		Where(statusQuery, statusArg).
+		Where(column.HoldExpiresAt.Str()+" <= ?", now).
+		Order(column.HoldExpiresAt.Str()).Order(column.ID.Str()).
+		Limit(limit).Find(rows).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*BookingRepositoryImpl).ListExpiredPendingHolds")
+	}
+	return nil
+}
+
+// ExpirePendingHold is the sweeper's claim: one conditional update moves a
+// still-pending due booking to EXPIRED. RowsAffected 0 means a concurrent
+// cancel/payment/sweeper already transitioned it, so the caller must not
+// return its seats.
+func (r *BookingRepositoryImpl) ExpirePendingHold(ctx context.Context, db *gorm.DB, bookingID int64, now time.Time) (bool, error) {
+	idQuery, idArg := column.ID.Eq(bookingID)
+	statusQuery, statusArg := column.Status.Eq(string(entity.BookingStatusPendingPayment))
+	result := db.WithContext(ctx).Model(&entity.Booking{}).
+		Where(idQuery, idArg).Where(statusQuery, statusArg).
+		Where(column.HoldExpiresAt.Str()+" <= ?", now).
+		Updates(map[string]any{
+			column.Status.Str():      string(entity.BookingStatusExpired),
+			column.CancelledAt.Str(): now,
+		})
+	if result.Error != nil {
+		return false, errkit.AddFuncName(result.Error, "repository.(*BookingRepositoryImpl).ExpirePendingHold")
+	}
+	return result.RowsAffected > 0, nil
 }

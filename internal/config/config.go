@@ -319,6 +319,30 @@ func (c *Config) GetIdempotencyCleanupIntervalSeconds() int {
 	return 3600
 }
 
+func (c *Config) GetBookingExpirySweepIntervalSeconds() int {
+	v := c.GetInt(BookingExpirySweepIntervalSeconds)
+	if v <= 0 {
+		return 60
+	}
+	// Cap far below the time.Duration overflow point: a negative ticker
+	// interval panics at startup.
+	if v > 86400 {
+		return 86400
+	}
+	return v
+}
+
+func (c *Config) GetBookingExpiryBatchSize() int {
+	v := c.GetInt(BookingExpiryBatchSize)
+	if v <= 0 {
+		return 100
+	}
+	if v > 1000 {
+		return 1000
+	}
+	return v
+}
+
 func (c *Config) GetLogLevel() string {
 	return c.GetString(LogLevel)
 }

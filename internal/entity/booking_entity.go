@@ -12,6 +12,8 @@ import (
 // while a failed attempt leaves it PENDING_PAYMENT for retry. F10 adds
 // CANCELLED (unpaid cancel) and REFUND_PENDING/REFUNDED (paid cancel; the
 // mock settles REFUNDED immediately, REFUND_PENDING is the transient state).
+// The expiry sweeper moves a due PENDING_PAYMENT hold to EXPIRED and returns
+// its seats; EXPIRED keeps the UNPAID/FAILED payment status.
 type BookingStatus string
 
 const (
@@ -20,6 +22,7 @@ const (
 	BookingStatusCancelled      BookingStatus = "CANCELLED"
 	BookingStatusRefundPending  BookingStatus = "REFUND_PENDING"
 	BookingStatusRefunded       BookingStatus = "REFUNDED"
+	BookingStatusExpired        BookingStatus = "EXPIRED"
 )
 
 type BookingPaymentStatus string

@@ -14,6 +14,7 @@ WEB_SESSION           := karcisdotcom-webserver
 WORKERCONSUMER_SESSION := karcisdotcom-workerconsumer
 WORKERPRODUCER_SESSION := karcisdotcom-workerproducer
 CLEANER_SESSION       := karcisdotcom-workeridempotencycleaner
+EXPIRY_SESSION        := karcisdotcom-workerbookingexpiry
 
 define require_tuistory
 @$(if $(HAS_TUISTORY),, $(error ❌ tuistory not found. Install: npm install -g tuistory (see 'make check-tools'). The run-* targets need it for idempotent restarts.))
@@ -39,12 +40,17 @@ run-workeridempotencycleaner:
 	mkdir -p logs
 	tuistory launch -s $(CLEANER_SESSION) --background --no-wait -- scripts/dev/runsvc.sh cmd/workeridempotencycleaner/main.go logs/workeridempotencycleaner_log.jsonl
 
+run-workerbookingexpiry:
+	$(require_tuistory)
+	mkdir -p logs
+	tuistory launch -s $(EXPIRY_SESSION) --background --no-wait -- scripts/dev/runsvc.sh cmd/workerbookingexpiry/main.go logs/workerbookingexpiry_log.jsonl
+
 # Start every server in the background, one command. Idempotent: sessions already
 # running are left alone. Inspect with `tuistory sessions`, attach with
 # `tuistory attach -s <name>`, stop everything with `make stop-all`.
 run-all:
 	@echo "🚀 Starting all app servers in the background..."
-	@$(MAKE) --no-print-directory run-webserver run-workerconsumer run-workerproducer run-workeridempotencycleaner
+	@$(MAKE) --no-print-directory run-webserver run-workerconsumer run-workerproducer run-workeridempotencycleaner run-workerbookingexpiry
 	@echo ""
 	@echo "✅ App servers started. Inspect sessions with: tuistory sessions"
 	@echo "   Live logs: tail -f logs/*.jsonl"
@@ -57,6 +63,7 @@ stop-all:
 	@-tuistory close -s $(WORKERCONSUMER_SESSION) >/dev/null 2>&1 && echo "✔ stopped workerconsumer" || echo "· workerconsumer not running"
 	@-tuistory close -s $(WORKERPRODUCER_SESSION) >/dev/null 2>&1 && echo "✔ stopped workerproducer" || echo "· workerproducer not running"
 	@-tuistory close -s $(CLEANER_SESSION) >/dev/null 2>&1 && echo "✔ stopped workeridempotencycleaner" || echo "· workeridempotencycleaner not running"
+	@-tuistory close -s $(EXPIRY_SESSION) >/dev/null 2>&1 && echo "✔ stopped workerbookingexpiry" || echo "· workerbookingexpiry not running"
 	@echo "✅ Done stopping app servers."
 
 go-test:
