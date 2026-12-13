@@ -21,10 +21,10 @@ type BookingUsecase interface {
 	ListOrders(ctx context.Context, req dto.ListOrdersRequest) (dto.ListOrdersResponse, error)
 	GetOrder(ctx context.Context, userID int64, code string) (dto.GetOrderResponse, error)
 	CancelBooking(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error)
-	// ExpireHolds expires up to limit due PENDING_PAYMENT holds and returns
-	// their seats to the fare. It reports how many bookings expired; a lost
-	// race against cancel/payment (or a sibling sweeper) returns no seats
-	// for that booking and does not count it.
+	// The reason ExpireHolds only counts bookings it actually moved is because a
+	// lost race against cancel/payment (or a sibling sweeper) returns no seats
+	// for that booking; up to limit due PENDING_PAYMENT holds expire and their
+	// seats return to the fare.
 	ExpireHolds(ctx context.Context, now time.Time, limit int) (int64, error)
 }
 

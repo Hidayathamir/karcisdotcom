@@ -158,9 +158,9 @@ func TestCreate_ScheduleOrFareNotFound(t *testing.T) {
 func TestCreate_NotEnoughSeats(t *testing.T) {
 	u, bookingRepo, fareRepo, fareClassRepo, sqlMockDB := newBookingUsecaseWithFareClass(t)
 
-	// The snapshot still shows plenty of seats; only the atomic claim
-	// decides. This is the oversell regression: a concurrent booking took
-	// the last seats after the snapshot was read.
+	// The reason only the atomic claim decides is because the snapshot still
+	// shows plenty of seats; this is the oversell regression, where a
+	// concurrent booking took the last seats after the snapshot was read.
 	fareRepo.FindFareFunc = func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error {
 		*fare = sampleFareRow()
 		return nil

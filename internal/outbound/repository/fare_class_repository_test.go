@@ -124,7 +124,8 @@ func TestFareClassRepositoryImpl_TryDecrementSeatsConditional(t *testing.T) {
 	assert.True(t, ok, "one row claimed means seats were available")
 	require.NoError(t, sqlMockDB.ExpectationsWereMet())
 
-	// Sold out: zero rows, false with nil error (caller maps to 409).
+	// The reason a sold-out claim is asserted as zero affected rows with a nil
+	// error is because false is the sold-out answer the caller maps to 409.
 	gormDB2, sqlMockDB2 := newFakeDB(t)
 	repo2 := repository.NewFareClassRepository(nil)
 	sqlMockDB2.ExpectBegin()
@@ -153,8 +154,8 @@ func TestFareClassRepositoryImpl_ReturnSeats(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, sqlMockDB.ExpectationsWereMet())
 
-	// Missing/soft-deleted fare is a no-op success: wedging cancel/expiry
-	// forever would starve the sweeper batch behind it.
+	// The reason a missing or soft-deleted fare is a no-op success is because
+	// wedging cancel/expiry forever would starve the sweeper batch behind it.
 	gormDB2, sqlMockDB2 := newFakeDB(t)
 	repo2 := repository.NewFareClassRepository(nil)
 	sqlMockDB2.ExpectBegin()

@@ -81,9 +81,9 @@ func TestMockPayment_SuccessMarksPaid(t *testing.T) {
 
 func TestMockPayment_FailedKeepsPendingForRetry(t *testing.T) {
 	u, bookingRepo, passengerRepo, sqlMockDB := newBookingPaymentUsecase(t)
-	// FAILED keeps the hold for retry, so seats stay claimed; they return
-	// only at expiry (sweeper) or cancel. Returning here would oversell on
-	// a successful retry.
+	// The reason FAILED must not return seats is because it keeps the hold for
+	// retry, so seats stay claimed and return only at expiry (sweeper) or
+	// cancel; returning here would oversell on a successful retry.
 	u.FareClassRepository.(*mock.FareClassRepositoryMock).ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
 		t.Fatal("failed payment keeps pending for retry; seats must stay claimed until expiry/cancel")
 		return nil

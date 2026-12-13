@@ -31,7 +31,9 @@ func TestExpireHolds_ExpiresAndReturnsSeatsOnce(t *testing.T) {
 		require.Equal(t, 100, limit)
 		*rows = entity.BookingList{
 			dueBooking(7, &fareID, 2),
-			dueBooking(8, nil, 1), // legacy nil fare: expires, no return
+			// The reason this fare is nil is because a legacy booking was
+			// sold without a fare pin, so expiry returns no seats.
+			dueBooking(8, nil, 1),
 		}
 		return nil
 	}
@@ -65,7 +67,9 @@ func TestExpireHolds_ClaimLostReturnsNothing(t *testing.T) {
 		*rows = entity.BookingList{dueBooking(7, &fareID, 2)}
 		return nil
 	}
-	// A concurrent cancel/payment (or sibling sweeper) already won.
+	// The reason this transition returns false is because a concurrent
+	// cancel/payment (or sibling sweeper) already won, so the loser must not
+	// return the seats again.
 	bookingRepo.ExpirePendingHoldFunc = func(ctx context.Context, db *gorm.DB, bookingID int64, at time.Time) (bool, error) {
 		return false, nil
 	}

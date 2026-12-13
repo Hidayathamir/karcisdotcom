@@ -270,7 +270,9 @@ func TestCancelBooking_NilFareSkipsReturn(t *testing.T) {
 
 	bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 		row := sampleOrderBooking()
-		row.FareClassID = nil // legacy booking without a fare pin
+		// The reason the fare pin is nil is because a legacy booking has
+		// no seats to return on cancel.
+		row.FareClassID = nil
 		*booking = row
 		return nil
 	}

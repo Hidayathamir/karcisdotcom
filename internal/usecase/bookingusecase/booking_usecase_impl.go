@@ -89,10 +89,11 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 		}
 		booking.TotalPriceCents = booking.TotalPerPassengerCents * int64(passengers)
 
-		// Claim seats atomically before the insert: a lost claim means the
-		// fare sold out concurrently (the snapshot check raced). A failed
-		// insert rolls the claim back with the transaction. Lock order:
-		// fare row only here; other paths lock booking row first, then fare.
+		// The reason seats are claimed atomically before the insert is because a
+		// lost claim means the fare sold out concurrently (the snapshot check
+		// raced), and a failed insert rolls the claim back with the transaction.
+		// Lock order: fare row only here; other paths lock booking row first,
+		// then fare.
 		claimed, err := u.FareClassRepository.TryDecrementSeats(ctx, tx, fareClassID, passengers)
 		if err != nil {
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
@@ -450,9 +451,9 @@ func (u *BookingUsecaseImpl) CancelBooking(ctx context.Context, req dto.CancelBo
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
 		}
 
-		// Return seats exactly once in the same transaction as the exit
-		// transition: the booking row lock plus the terminal-state guard
-		// above mean a repeat cancel (or cancel after expiry) returns
+		// The reason seats are returned in the same transaction as the exit
+		// transition is because the booking row lock plus the terminal-state
+		// guard above mean a repeat cancel (or cancel after expiry) returns
 		// nothing. A legacy nil fare has no seats to return.
 		if booking.FareClassID != nil {
 			if err := u.FareClassRepository.ReturnSeats(ctx, tx, *booking.FareClassID, booking.PassengerCount); err != nil {
