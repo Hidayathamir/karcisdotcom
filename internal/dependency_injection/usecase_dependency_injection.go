@@ -29,7 +29,7 @@ func SetupUsecases(
 	idempotencyUsecase = idempotencyusecase.NewIdempotencyUsecaseMwLogger(idempotencyUsecase)
 
 	var userUsecase userusecase.UserUsecase
-	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, messagings.EmailProducer, emails.Sender, caches.UserCache)
+	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, messagings.EmailProducer, emails.UserEmailSender, caches.UserCache)
 	userUsecase = userusecase.NewUserUsecaseMwLogger(userUsecase)
 
 	var flightUsecase flightusecase.FlightUsecase

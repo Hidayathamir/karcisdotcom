@@ -112,15 +112,15 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 }
 
 type Emails struct {
-	Sender email.Sender
+	UserEmailSender email.UserEmailSender
 }
 
 func SetupEmails(cfg *config.Config) *Emails {
-	var sender email.Sender
-	sender = email.NewSender(cfg)
-	sender = email.NewSenderMwLogger(sender)
+	var userEmailSender email.UserEmailSender
+	userEmailSender = email.NewUserEmailSender(cfg)
+	userEmailSender = email.NewUserEmailSenderMwLogger(userEmailSender)
 
 	return &Emails{
-		Sender: sender,
+		UserEmailSender: userEmailSender,
 	}
 }

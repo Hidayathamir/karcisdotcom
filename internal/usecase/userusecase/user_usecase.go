@@ -35,7 +35,7 @@ type UserUsecaseImpl struct {
 
 	EmailProducer messaging.EmailProducer
 
-	EmailSender email.Sender
+	EmailSender email.UserEmailSender
 
 	UserCache cache.UserCache
 }
@@ -48,7 +48,7 @@ func NewUserUsecase(
 
 	EmailProducer messaging.EmailProducer,
 
-	EmailSender email.Sender,
+	EmailSender email.UserEmailSender,
 
 	UserCache cache.UserCache,
 ) *UserUsecaseImpl {

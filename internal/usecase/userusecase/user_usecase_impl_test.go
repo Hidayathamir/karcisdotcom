@@ -586,7 +586,7 @@ func TestUserUsecaseImpl_Login_AllowsUnverifiedEmailWhenNotEnforced(t *testing.T
 }
 
 func TestUserUsecaseImpl_SendEmailVerification_Success(t *testing.T) {
-	emailSender := &mock.SenderMock{}
+	emailSender := &mock.UserEmailSenderMock{}
 	u := &userusecase.UserUsecaseImpl{
 		EmailSender: emailSender,
 	}
@@ -612,7 +612,7 @@ func TestUserUsecaseImpl_SendEmailVerification_Success(t *testing.T) {
 
 func TestUserUsecaseImpl_SendEmailVerification_Fail_ValidateStruct(t *testing.T) {
 	u := &userusecase.UserUsecaseImpl{
-		EmailSender: &mock.SenderMock{},
+		EmailSender: &mock.UserEmailSenderMock{},
 	}
 
 	err := u.SendEmailVerification(context.Background(), dto.EmailVerificationEvent{})
@@ -621,7 +621,7 @@ func TestUserUsecaseImpl_SendEmailVerification_Fail_ValidateStruct(t *testing.T)
 }
 
 func TestUserUsecaseImpl_SendEmailVerification_Fail_Sender(t *testing.T) {
-	emailSender := &mock.SenderMock{}
+	emailSender := &mock.UserEmailSenderMock{}
 	u := &userusecase.UserUsecaseImpl{
 		EmailSender: emailSender,
 	}
@@ -1310,7 +1310,7 @@ func TestNewUserUsecase(t *testing.T) {
 
 	var UserRepository repository.UserRepository = &mock.UserRepositoryMock{}
 	var EmailProducer messaging.EmailProducer = &mock.EmailProducerMock{}
-	var EmailSender email.Sender = &mock.SenderMock{}
+	var EmailSender email.UserEmailSender = &mock.UserEmailSenderMock{}
 	var UserCache cache.UserCache = &mock.UserCacheMock{}
 
 	u := userusecase.NewUserUsecase(Config, DB, UserRepository, EmailProducer, EmailSender, UserCache)

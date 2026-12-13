@@ -26,7 +26,7 @@
 //     span (telemetry.StartConsumer or telemetry.StartConsumerBatch).
 //   - Consumer idempotency: every ConsumeEvent* call in
 //     internal/inbound/messaging/route/route_messaging.go must pass a handler
-//     produced by messaging.IdempotencyHandlerSinglePostInsert, unless the consumer
+//     produced by messaging.IdempotencyHandlerSingle/Batch, unless the consumer
 //     group is allowlisted as inherently idempotent.
 //   - Repository table/column literals: repository implementations must not use
 //     string literals for table or column names; use pkg/constant/table and
@@ -51,6 +51,11 @@
 //     new-migration, migrate-down, or migrate-status Makefile target.
 //   - Layer imports: inbound reaches a usecase, not outbound; usecase and
 //     outbound never reach inbound; outbound never reaches usecase.
+//   - Per-domain outbound: a capability interface (cache, email, search,
+//     storage) must be used by exactly one usecase. Repository and
+//     messaging interfaces are exempt: repositories are per aggregate and
+//     producers are per topic by construction. OutboxProducer is
+//     allowlisted infrastructure: one shared relay for every domain.
 //
 // Run with `make check-rules`. Exits non-zero on any violation.
 package main
@@ -121,6 +126,8 @@ func main() {
 	violations = append(violations, checkComments()...)
 	violations = append(violations, checkMigrationPath()...)
 	violations = append(violations, checkLayerImports()...)
+	violations = append(violations, checkPerDomainOutbound()...)
+	violations = append(violations, checkTxScopedDB()...)
 
 	if len(violations) > 0 {
 		fmt.Fprintln(os.Stderr, "❌ check-rules failed:")
@@ -596,8 +603,10 @@ var routeFile *ast.File
 // Elasticsearch upsert that converges under repeated writes). Any new unwrapped
 // consumer fails the check until it is either wrapped or added here.
 var idempotencyAllowlist = map[string]bool{
-	"ImageUploadedSyncSearch":      true,
-	"ImageUploadedSyncSearchRetry": true,
+	"ImageUploadedSyncSearch":         true,
+	"ImageUploadedSyncSearchRetry":    true,
+	"ImageDeletedCleanupStorage":      true,
+	"ImageDeletedCleanupStorageRetry": true,
 }
 
 // consumeEventFns are the loop functions whose handler argument must be wrapped.
@@ -609,7 +618,7 @@ var consumeEventFns = map[string]bool{
 
 // checkConsumerIdempotency verifies every ConsumeEvent* call in
 // route_messaging.go receives a handler produced by
-// messaging.IdempotencyHandlerSinglePostInsert, unless its consumer group is
+// messaging.IdempotencyHandlerSingle/Batch, unless its consumer group is
 // allowlisted as inherently idempotent.
 //
 // Each consumer is a wg.Go(func(){...}) block whose final statement is the
@@ -651,7 +660,7 @@ func checkConsumerIdempotency() []string {
 
 		pos := fset.Position(call.Pos())
 		violations = append(violations,
-			fmt.Sprintf("consumer idempotency: %s:%d %s passes an unwrapped handler; wrap it with messaging.IdempotencyHandlerSinglePostInsert (or allowlist the consumer group)",
+			fmt.Sprintf("consumer idempotency: %s:%d %s passes an unwrapped handler; wrap it with messaging.IdempotencyHandlerSingle/Batch (or allowlist the consumer group)",
 				routeMessagingPath, pos.Line, fnName))
 		return true
 	})
@@ -718,9 +727,69 @@ func enclosingBlock(call *ast.CallExpr) *ast.BlockStmt {
 	return best
 }
 
+// txScopedDBMethods lists the usecase methods that must resolve the DB via
+// ctxtx.DB(ctx, u.DB) so their writes join the de-dup transaction. A bare u.DB
+// there silently runs outside that transaction and reintroduces the loss the
+// transactional wrapper removed.
+var txScopedDBMethods = map[string][]string{}
+
+// checkTxScopedDB bans a bare u.DB inside the methods in txScopedDBMethods:
+// every occurrence must be the fallback argument of ctxtx.DB(ctx, u.DB).
+func checkTxScopedDB() []string {
+	var violations []string
+	for path, methods := range txScopedDBMethods {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			violations = append(violations, fmt.Sprintf("read %s: %v", path, err))
+			continue
+		}
+		lines := strings.Split(string(data), "\n")
+		for _, method := range methods {
+			start, end := funcSpan(lines, method)
+			if start < 0 {
+				violations = append(violations, fmt.Sprintf("%s: method %s not found", path, method))
+				continue
+			}
+			for i := start; i < end && i < len(lines); i++ {
+				// Drop the allowed ctxtx.DB(ctx, u.DB) form before testing, so
+				// any u.DB left over is a bare resolve outside the tx context.
+				line := strings.ReplaceAll(lines[i], "ctxtx.DB(ctx, u.DB)", "")
+				if strings.Contains(line, "u.DB") {
+					violations = append(violations, fmt.Sprintf(
+						"%s:%d %s uses bare u.DB; resolve via ctxtx.DB(ctx, u.DB) so the write joins the de-dup tx", path, i+1, method))
+				}
+			}
+		}
+	}
+	return violations
+}
+
+// funcSpan returns the half-open line span [start, end) of the func declaration
+// named name, bounded by the next top-level func or EOF.
+func funcSpan(lines []string, name string) (int, int) {
+	start := -1
+	for i, line := range lines {
+		if strings.HasPrefix(line, "func ") && strings.Contains(line, ") "+name+"(") {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return -1, -1
+	}
+	end := len(lines)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "func ") {
+			end = i
+			break
+		}
+	}
+	return start, end
+}
+
 // isIdempotencyWrapperName reports whether a function name is a de-dup wrapper.
 func isIdempotencyWrapperName(name string) bool {
-	return name == "IdempotencyHandlerSinglePostInsert"
+	return name == "IdempotencyHandlerSingle" || name == "IdempotencyHandlerBatch" || name == "IdempotencyHandlerSinglePostInsert"
 }
 
 // calleeName returns the final identifier of a call's function expression,
@@ -1425,6 +1494,121 @@ func checkLayerImports() []string {
 		if err != nil {
 			violations = append(violations, fmt.Sprintf("walk %s: %v", rule.root, err))
 		}
+	}
+	return violations
+}
+
+// capabilityOutboundDirs are the outbound layers whose interfaces are
+// capability ports: one generic operation set (upload, send, publish,
+// search) that several domains need. A capability interface must belong
+// to exactly one usecase; a second user means the shared port hides
+// domain rules that belong in a per-domain interface. Repository and
+// messaging are absent by design: repositories are already per
+// aggregate and producers per topic, so sharing one is impossible to
+// confuse with a generic port.
+var capabilityOutboundDirs = map[string]bool{
+	"cache":   true,
+	"email":   true,
+	"search":  true,
+	"storage": true,
+}
+
+// perDomainOutboundAllowlist holds capability interfaces that stay
+// shared on purpose. OutboxProducer is infrastructure, not a domain
+// port: every domain writes outbox rows and one relay ships them all.
+var perDomainOutboundAllowlist = map[string]bool{
+	"OutboxProducer": true,
+}
+
+// checkPerDomainOutbound reports every capability interface used by
+// more than one usecase package. Usage is the set of usecase
+// directories that name the interface type in a field, parameter, or
+// composite literal; the dependency_injection wiring is excluded
+// because it connects every port to its owner on purpose.
+func checkPerDomainOutbound() []string {
+	ifaceOwner := map[string]string{} // "pkg.Iface" -> outbound dir/pkg/file
+	err := walkDir("internal/outbound", func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") ||
+			strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, "_mw_logger.go") ||
+			strings.HasSuffix(path, "_impl.go") {
+			return nil
+		}
+		dir := filepath.Dir(path)
+		pkg := filepath.Base(dir)
+		if !capabilityOutboundDirs[pkg] {
+			return nil
+		}
+		src, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return rerr
+		}
+		for _, name := range interfaceNames(string(src)) {
+			if perDomainOutboundAllowlist[name] {
+				continue
+			}
+			ifaceOwner[pkg+"."+name] = path
+		}
+		return nil
+	})
+	if err != nil {
+		return []string{fmt.Sprintf("walk internal/outbound: %v", err)}
+	}
+	if len(ifaceOwner) == 0 {
+		return nil
+	}
+
+	// selector uses are matched textually: name the type as pkg.Iface.
+	users := map[string]map[string]bool{}
+	var violations []string
+	err = walkDir("internal/usecase", func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		src, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return rerr
+		}
+		owner := filepath.Base(filepath.Dir(path))
+		text := string(src)
+		for qualified, ifacePath := range ifaceOwner {
+			if strings.Contains(text, qualified) {
+				if users[qualified] == nil {
+					users[qualified] = map[string]bool{}
+				}
+				users[qualified][owner] = true
+				_ = ifacePath
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return []string{fmt.Sprintf("walk internal/usecase: %v", err)}
+	}
+
+	keys := make([]string, 0, len(users))
+	for k := range users {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, qualified := range keys {
+		set := users[qualified]
+		if len(set) <= 1 {
+			continue
+		}
+		owners := make([]string, 0, len(set))
+		for o := range set {
+			owners = append(owners, o)
+		}
+		sort.Strings(owners)
+		violations = append(violations, fmt.Sprintf(
+			"per-domain outbound: %s (%s) is used by %d usecases (%s); split it into one interface per domain",
+			qualified, ifaceOwner[qualified], len(owners), strings.Join(owners, ", ")))
 	}
 	return violations
 }
