@@ -26,7 +26,7 @@
 //     span (telemetry.StartConsumer or telemetry.StartConsumerBatch).
 //   - Consumer idempotency: every ConsumeEvent* call in
 //     internal/inbound/messaging/route/route_messaging.go must pass a handler
-//     produced by messaging.IdempotencyHandlerSingle/Batch, unless the consumer
+//     produced by messaging.IdempotencyHandlerSinglePostInsert, unless the consumer
 //     group is allowlisted as inherently idempotent.
 //   - Repository table/column literals: repository implementations must not use
 //     string literals for table or column names; use pkg/constant/table and
@@ -609,7 +609,7 @@ var consumeEventFns = map[string]bool{
 
 // checkConsumerIdempotency verifies every ConsumeEvent* call in
 // route_messaging.go receives a handler produced by
-// messaging.IdempotencyHandlerSingle/Batch, unless its consumer group is
+// messaging.IdempotencyHandlerSinglePostInsert, unless its consumer group is
 // allowlisted as inherently idempotent.
 //
 // Each consumer is a wg.Go(func(){...}) block whose final statement is the
@@ -651,7 +651,7 @@ func checkConsumerIdempotency() []string {
 
 		pos := fset.Position(call.Pos())
 		violations = append(violations,
-			fmt.Sprintf("consumer idempotency: %s:%d %s passes an unwrapped handler; wrap it with messaging.IdempotencyHandlerSingle/Batch (or allowlist the consumer group)",
+			fmt.Sprintf("consumer idempotency: %s:%d %s passes an unwrapped handler; wrap it with messaging.IdempotencyHandlerSinglePostInsert (or allowlist the consumer group)",
 				routeMessagingPath, pos.Line, fnName))
 		return true
 	})
@@ -720,7 +720,7 @@ func enclosingBlock(call *ast.CallExpr) *ast.BlockStmt {
 
 // isIdempotencyWrapperName reports whether a function name is a de-dup wrapper.
 func isIdempotencyWrapperName(name string) bool {
-	return name == "IdempotencyHandlerSingle" || name == "IdempotencyHandlerBatch"
+	return name == "IdempotencyHandlerSinglePostInsert"
 }
 
 // calleeName returns the final identifier of a call's function expression,
