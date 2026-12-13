@@ -15,12 +15,16 @@ import (
 )
 
 func TestCancelBooking_UnpaidBecomesCancelled(t *testing.T) {
-	u, bookingRepo, _, sqlMockDB := newBookingPassengerUsecase(t)
+	u, bookingRepo, _, fareClassRepo, sqlMockDB := newBookingUsecaseWithFareClass(t)
+	_ = fareClassRepo
 
 	bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 		require.Equal(t, "ABC123XYZ9", code)
 		require.Equal(t, int64(5), userID)
-		*booking = sampleOrderBooking()
+		row := sampleOrderBooking()
+		fareID := int64(11)
+		row.FareClassID = &fareID
+		*booking = row
 		return nil
 	}
 	bookingRepo.UpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
@@ -30,6 +34,17 @@ func TestCancelBooking_UnpaidBecomesCancelled(t *testing.T) {
 		assert.Equal(t, int64(0), booking.RefundAmountCents)
 		assert.Nil(t, booking.RefundedAt)
 		return nil
+	}
+	var returned int
+	fareClassRepo.ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+		returned++
+		assert.Equal(t, int64(11), fareClassID)
+		assert.Equal(t, 2, seats, "unpaid cancel returns the booked passenger count")
+		return nil
+	}
+	fareClassRepo.TryDecrementSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+		t.Fatal("cancel must not claim seats")
+		return false, nil
 	}
 
 	sqlMockDB.ExpectBegin()
@@ -45,13 +60,16 @@ func TestCancelBooking_UnpaidBecomesCancelled(t *testing.T) {
 	assert.NotEmpty(t, res.CancelledAt)
 	assert.Equal(t, int64(0), res.RefundAmountCents)
 	assert.Empty(t, res.RefundedAt)
+	assert.Equal(t, 1, returned, "seats returned exactly once")
 }
 
 func TestCancelBooking_PaidBecomesRefunded(t *testing.T) {
-	u, bookingRepo, _, sqlMockDB := newBookingPassengerUsecase(t)
+	u, bookingRepo, _, fareClassRepo, sqlMockDB := newBookingUsecaseWithFareClass(t)
 
 	bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 		row := sampleOrderBooking()
+		fareID := int64(11)
+		row.FareClassID = &fareID
 		row.Status = entity.BookingStatusPaid
 		row.PaymentStatus = entity.BookingPaymentStatusPaid
 		row.PaymentAmountCents = row.TotalPriceCents
@@ -68,6 +86,13 @@ func TestCancelBooking_PaidBecomesRefunded(t *testing.T) {
 		assert.NotNil(t, booking.PaidAt)
 		return nil
 	}
+	var returned int
+	fareClassRepo.ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+		returned++
+		assert.Equal(t, int64(11), fareClassID)
+		assert.Equal(t, 2, seats, "paid cancel (refund) returns the booked seats")
+		return nil
+	}
 
 	sqlMockDB.ExpectBegin()
 	sqlMockDB.ExpectCommit()
@@ -80,6 +105,7 @@ func TestCancelBooking_PaidBecomesRefunded(t *testing.T) {
 	assert.Equal(t, int64(2010000), res.RefundAmountCents)
 	assert.NotEmpty(t, res.CancelledAt)
 	assert.NotEmpty(t, res.RefundedAt)
+	assert.Equal(t, 1, returned, "seats returned exactly once on refund")
 }
 
 func TestCancelBooking_SecondCancelIsConflict(t *testing.T) {
@@ -90,18 +116,25 @@ func TestCancelBooking_SecondCancelIsConflict(t *testing.T) {
 		{"cancelled", entity.BookingStatusCancelled},
 		{"refunded", entity.BookingStatusRefunded},
 		{"refund pending", entity.BookingStatusRefundPending},
+		{"expired", entity.BookingStatusExpired},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			u, bookingRepo, _, sqlMockDB := newBookingPassengerUsecase(t)
+			u, bookingRepo, _, fareClassRepo, sqlMockDB := newBookingUsecaseWithFareClass(t)
 
 			bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 				row := sampleOrderBooking()
+				fareID := int64(11)
+				row.FareClassID = &fareID
 				row.Status = tc.status
 				*booking = row
 				return nil
 			}
 			bookingRepo.UpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
 				t.Fatal("must not update an already-cancelled booking")
+				return nil
+			}
+			fareClassRepo.ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+				t.Fatal("already-terminal booking must not return seats again (double return)")
 				return nil
 			}
 
@@ -230,4 +263,28 @@ func TestMockPayment_PaidPaymentDriftedStatusIsConflict(t *testing.T) {
 	_, err := u.MockPayment(context.Background(), dto.MockPaymentRequest{UserID: 5, Code: "ABC123XYZ9", Result: "SUCCESS"})
 	require.Error(t, err)
 	assert.Equal(t, http.StatusConflict, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestCancelBooking_NilFareSkipsReturn(t *testing.T) {
+	u, bookingRepo, _, fareClassRepo, sqlMockDB := newBookingUsecaseWithFareClass(t)
+
+	bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
+		row := sampleOrderBooking()
+		row.FareClassID = nil // legacy booking without a fare pin
+		*booking = row
+		return nil
+	}
+	bookingRepo.UpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
+		return nil
+	}
+	fareClassRepo.ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+		t.Fatal("nil fare has no seats to return")
+		return nil
+	}
+
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectCommit()
+
+	_, err := u.CancelBooking(context.Background(), dto.CancelBookingRequest{UserID: 5, Code: "ABC123XYZ9", Reason: "legacy"})
+	require.NoError(t, err)
 }

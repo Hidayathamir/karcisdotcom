@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/logkit"
@@ -132,4 +133,42 @@ func (r *BookingRepositoryMwLogger) ListByUserID(ctx context.Context, db *gorm.D
 	logkit.LogMw(ctx, fields, err)
 
 	return err
+}
+
+func (r *BookingRepositoryMwLogger) ListExpiredPendingHolds(ctx context.Context, db *gorm.DB, rows *entity.BookingList, now time.Time, limit int) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.ListExpiredPendingHolds(ctx, db, rows, now, limit)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"now":   now,
+		"limit": limit,
+		"rows":  rows,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *BookingRepositoryMwLogger) ExpirePendingHold(ctx context.Context, db *gorm.DB, bookingID int64, now time.Time) (bool, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	expired, err := retrykit.DBRetryWithData(ctx, func() (bool, error) {
+		return r.Next.ExpirePendingHold(ctx, db, bookingID, now)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"booking_id": bookingID,
+		"now":        now,
+		"expired":    expired,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return expired, err
 }

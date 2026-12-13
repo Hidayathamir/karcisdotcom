@@ -45,6 +45,9 @@ const (
 
 	IdempotencyCleanupIntervalSeconds = "idempotency.cleanup_interval_seconds"
 
+	BookingExpirySweepIntervalSeconds = "booking.expiry_sweep_interval_seconds"
+	BookingExpiryBatchSize            = "booking.expiry_batch_size"
+
 	RateLimitEnabled            = "ratelimit.enabled"
 	RateLimitGuestMax           = "ratelimit.guest_max"
 	RateLimitGuestWindowSeconds = "ratelimit.guest_window_seconds"

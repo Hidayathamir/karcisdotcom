@@ -16,7 +16,7 @@ import (
 )
 
 func TestCreate_SuccessSnapshotsFare(t *testing.T) {
-	u, bookingRepo, fareRepo, sqlMockDB := newBookingUsecase(t)
+	u, bookingRepo, fareRepo, fareClassRepo, sqlMockDB := newBookingUsecaseWithFareClass(t)
 
 	var gotCabin string
 	var gotHasDate bool
@@ -28,8 +28,21 @@ func TestCreate_SuccessSnapshotsFare(t *testing.T) {
 		return nil
 	}
 
+	var order []string
+	fareClassRepo.TryDecrementSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+		order = append(order, "decrement")
+		require.Equal(t, int64(11), fareClassID)
+		require.Equal(t, 2, seats)
+		return true, nil
+	}
+	fareClassRepo.ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+		t.Fatal("must not return seats on a successful create")
+		return nil
+	}
+
 	var created *entity.Booking
 	bookingRepo.CreateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
+		order = append(order, "create")
 		booking.ID = 99
 		copy := *booking
 		created = &copy
@@ -71,6 +84,7 @@ func TestCreate_SuccessSnapshotsFare(t *testing.T) {
 	assert.False(t, res.HoldExpiresAt.Before(before.Add(14*time.Minute)))
 	assert.False(t, res.HoldExpiresAt.After(after.Add(16*time.Minute)))
 	assert.Equal(t, created.Code, res.Code)
+	assert.Equal(t, []string{"decrement", "create"}, order, "seats are claimed before the booking insert in the same transaction")
 }
 
 func TestCreate_DefaultsUseCheapestEconomyOnePassenger(t *testing.T) {
@@ -142,16 +156,22 @@ func TestCreate_ScheduleOrFareNotFound(t *testing.T) {
 }
 
 func TestCreate_NotEnoughSeats(t *testing.T) {
-	u, bookingRepo, fareRepo, sqlMockDB := newBookingUsecase(t)
+	u, bookingRepo, fareRepo, fareClassRepo, sqlMockDB := newBookingUsecaseWithFareClass(t)
 
+	// The snapshot still shows plenty of seats; only the atomic claim
+	// decides. This is the oversell regression: a concurrent booking took
+	// the last seats after the snapshot was read.
 	fareRepo.FindFareFunc = func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error {
-		row := sampleFareRow()
-		row.SeatsLeft = 1
-		*fare = row
+		*fare = sampleFareRow()
 		return nil
 	}
+	fareClassRepo.TryDecrementSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+		require.Equal(t, int64(11), fareClassID)
+		require.Equal(t, 2, seats)
+		return false, nil
+	}
 	bookingRepo.CreateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
-		t.Fatal("booking must not be created when seats are insufficient")
+		t.Fatal("booking must not be created when the atomic seat claim loses")
 		return nil
 	}
 
@@ -216,4 +236,32 @@ func TestCreate_CodesAreUnique(t *testing.T) {
 	two, err := u.Create(context.Background(), dto.CreateBookingRequest{UserID: 5, ScheduleID: 1})
 	require.NoError(t, err)
 	assert.NotEqual(t, one.Code, two.Code)
+}
+
+func TestCreate_InsertFailureRollsBackClaim(t *testing.T) {
+	u, bookingRepo, fareRepo, fareClassRepo, sqlMockDB := newBookingUsecaseWithFareClass(t)
+
+	fareRepo.FindFareFunc = func(ctx context.Context, db *gorm.DB, fare *entity.FlightScheduleFare, scheduleID int64, date time.Time, hasDate bool, cabinClass string) error {
+		*fare = sampleFareRow()
+		return nil
+	}
+	claimed := false
+	fareClassRepo.TryDecrementSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+		claimed = true
+		return true, nil
+	}
+	bookingRepo.CreateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
+		return errors.New("duplicate code")
+	}
+	fareClassRepo.ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+		t.Fatal("rollback restores the claim; no compensating return may run inside the tx")
+		return nil
+	}
+
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectRollback()
+
+	_, err := u.Create(context.Background(), dto.CreateBookingRequest{UserID: 5, ScheduleID: 1, PassengerCount: 1})
+	require.Error(t, err)
+	assert.True(t, claimed, "claim ran before the failing insert; rollback undoes it")
 }

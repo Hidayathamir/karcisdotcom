@@ -51,6 +51,10 @@
   "idempotency": {
     "cleanup_interval_seconds": 3600
   },
+  "booking": {
+    "expiry_sweep_interval_seconds": 60,
+    "expiry_batch_size": 100
+  },
   "outbox": {
     "poll_interval_seconds": 5,
     "batch_size": 100,

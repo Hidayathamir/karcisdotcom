@@ -108,3 +108,62 @@ func TestFareClassRepositoryImpl_FindByScheduleAndCabinAndFindAll(t *testing.T) 
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 }
+
+func TestFareClassRepositoryImpl_TryDecrementSeatsConditional(t *testing.T) {
+	gormDB, sqlMockDB := newFakeDB(t)
+	repo := repository.NewFareClassRepository(nil)
+
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectExec(`UPDATE "fare_classes" SET "seats_left"=seats_left - \$1 WHERE id = \$2 AND seats_left >= \$3 AND "fare_classes"."deleted_at" IS NULL`).
+		WithArgs(2, int64(11), 2).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	sqlMockDB.ExpectCommit()
+
+	ok, err := repo.TryDecrementSeats(context.Background(), gormDB, 11, 2)
+	require.NoError(t, err)
+	assert.True(t, ok, "one row claimed means seats were available")
+	require.NoError(t, sqlMockDB.ExpectationsWereMet())
+
+	// Sold out: zero rows, false with nil error (caller maps to 409).
+	gormDB2, sqlMockDB2 := newFakeDB(t)
+	repo2 := repository.NewFareClassRepository(nil)
+	sqlMockDB2.ExpectBegin()
+	sqlMockDB2.ExpectExec(`UPDATE "fare_classes" SET "seats_left"=seats_left - \$1 WHERE id = \$2 AND seats_left >= \$3 AND "fare_classes"."deleted_at" IS NULL`).
+		WithArgs(2, int64(11), 2).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	sqlMockDB2.ExpectCommit()
+
+	ok, err = repo2.TryDecrementSeats(context.Background(), gormDB2, 11, 2)
+	require.NoError(t, err)
+	assert.False(t, ok)
+	require.NoError(t, sqlMockDB2.ExpectationsWereMet())
+}
+
+func TestFareClassRepositoryImpl_ReturnSeats(t *testing.T) {
+	gormDB, sqlMockDB := newFakeDB(t)
+	repo := repository.NewFareClassRepository(nil)
+
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectExec(`UPDATE "fare_classes" SET "seats_left"=seats_left \+ \$1 WHERE id = \$2 AND "fare_classes"."deleted_at" IS NULL`).
+		WithArgs(2, int64(11)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	sqlMockDB.ExpectCommit()
+
+	err := repo.ReturnSeats(context.Background(), gormDB, 11, 2)
+	require.NoError(t, err)
+	require.NoError(t, sqlMockDB.ExpectationsWereMet())
+
+	// Missing/soft-deleted fare is a no-op success: wedging cancel/expiry
+	// forever would starve the sweeper batch behind it.
+	gormDB2, sqlMockDB2 := newFakeDB(t)
+	repo2 := repository.NewFareClassRepository(nil)
+	sqlMockDB2.ExpectBegin()
+	sqlMockDB2.ExpectExec(`UPDATE "fare_classes" SET "seats_left"=seats_left \+ \$1 WHERE id = \$2 AND "fare_classes"."deleted_at" IS NULL`).
+		WithArgs(2, int64(999)).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	sqlMockDB2.ExpectCommit()
+
+	err = repo2.ReturnSeats(context.Background(), gormDB2, 999, 2)
+	require.NoError(t, err, "missing fare return is a no-op, not a wedged cancel")
+	require.NoError(t, sqlMockDB2.ExpectationsWereMet())
+}

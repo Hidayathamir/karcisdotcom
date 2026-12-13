@@ -4,7 +4,7 @@ import "time"
 
 type ListOrdersRequest struct {
 	UserID int64  `json:"user_id" validate:"required,min=1"`
-	Status string `json:"status"  validate:"omitempty,oneof=PENDING_PAYMENT PAID CANCELLED REFUND_PENDING REFUNDED"`
+	Status string `json:"status"  validate:"omitempty,oneof=PENDING_PAYMENT PAID CANCELLED REFUND_PENDING REFUNDED EXPIRED"`
 	Page   int    `json:"page"    validate:"omitempty,min=1"`
 	Size   int    `json:"size"    validate:"omitempty,min=1,max=100"`
 }

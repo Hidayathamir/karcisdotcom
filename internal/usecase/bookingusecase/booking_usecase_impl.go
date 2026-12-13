@@ -58,10 +58,6 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 		if err != nil {
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
 		}
-		if row.SeatsLeft < passengers {
-			err := errkit.SetCode(errNotEnoughSeats, http.StatusConflict)
-			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
-		}
 
 		code, err := generateBookingCode()
 		if err != nil {
@@ -92,6 +88,19 @@ func (u *BookingUsecaseImpl) Create(ctx context.Context, req dto.CreateBookingRe
 			HoldExpiresAt:          now.Add(holdDuration),
 		}
 		booking.TotalPriceCents = booking.TotalPerPassengerCents * int64(passengers)
+
+		// Claim seats atomically before the insert: a lost claim means the
+		// fare sold out concurrently (the snapshot check raced). A failed
+		// insert rolls the claim back with the transaction. Lock order:
+		// fare row only here; other paths lock booking row first, then fare.
+		claimed, err := u.FareClassRepository.TryDecrementSeats(ctx, tx, fareClassID, passengers)
+		if err != nil {
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
+		}
+		if !claimed {
+			err := errkit.SetCode(errNotEnoughSeats, http.StatusConflict)
+			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
+		}
 
 		if err := u.BookingRepository.Create(ctx, tx, &booking); err != nil {
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).Create")
@@ -397,7 +406,9 @@ var errBookingAlreadyCancelled = errors.New("booking has already been cancelled"
 // becomes REFUNDED with the full snapshot total as the mock refund amount
 // (REFUND_PENDING is the transient lifecycle the mock settles immediately).
 // Cancel invalidates the e-ticket/QR: GetETicket and MockPayment reject a
-// cancelled booking. Another user's code is a 404.
+// cancelled booking. Another user's code is a 404. The exit transition also
+// returns the claimed seats in the same transaction; a future async refund
+// path must return seats when it leaves PAID, not when REFUNDED settles.
 func (u *BookingUsecaseImpl) CancelBooking(ctx context.Context, req dto.CancelBookingRequest) (dto.CancelBookingResponse, error) {
 	normalized := req
 	normalized.Code = strings.TrimSpace(req.Code)
@@ -417,7 +428,7 @@ func (u *BookingUsecaseImpl) CancelBooking(ctx context.Context, req dto.CancelBo
 
 		switch {
 		case booking.Status == entity.BookingStatusCancelled || booking.Status == entity.BookingStatusRefunded ||
-			booking.Status == entity.BookingStatusRefundPending:
+			booking.Status == entity.BookingStatusRefundPending || booking.Status == entity.BookingStatusExpired:
 			err := errkit.SetCode(errBookingAlreadyCancelled, http.StatusConflict)
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
 		case booking.Status == entity.BookingStatusPaid && booking.PaymentStatus == entity.BookingPaymentStatusPaid:
@@ -438,6 +449,16 @@ func (u *BookingUsecaseImpl) CancelBooking(ctx context.Context, req dto.CancelBo
 		if err := u.BookingRepository.Update(ctx, tx, &booking); err != nil {
 			return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
 		}
+
+		// Return seats exactly once in the same transaction as the exit
+		// transition: the booking row lock plus the terminal-state guard
+		// above mean a repeat cancel (or cancel after expiry) returns
+		// nothing. A legacy nil fare has no seats to return.
+		if booking.FareClassID != nil {
+			if err := u.FareClassRepository.ReturnSeats(ctx, tx, *booking.FareClassID, booking.PassengerCount); err != nil {
+				return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).CancelBooking")
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -447,4 +468,58 @@ func (u *BookingUsecaseImpl) CancelBooking(ctx context.Context, req dto.CancelBo
 	res := dto.CancelBookingResponse{}
 	converter.EntityBookingToDtoCancelBookingResponse(booking, &res)
 	return res, nil
+}
+
+// ExpireHolds expires due PENDING_PAYMENT holds and returns their seats.
+// Each booking runs in its own transaction: the conditional claim
+// (ExpirePendingHold) decides exactly-once — the loser of a cancel/pay race
+// returns nothing — and only the claim winner returns seats. One booking's
+// failure rolls back only that booking; the loop continues and the first
+// error is surfaced after the batch so the sweeper logs it.
+func (u *BookingUsecaseImpl) ExpireHolds(ctx context.Context, now time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+
+	rows := entity.BookingList{}
+	if err := u.BookingRepository.ListExpiredPendingHolds(ctx, u.DB, &rows, now, limit); err != nil {
+		return 0, errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).ExpireHolds")
+	}
+
+	var expired int64
+	var firstErr error
+	for i := range rows {
+		row := rows[i]
+		claimedNow := false
+		err := u.DB.Transaction(func(tx *gorm.DB) error {
+			claimed, err := u.BookingRepository.ExpirePendingHold(ctx, tx, row.ID, now)
+			if err != nil {
+				return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).ExpireHolds")
+			}
+			if !claimed {
+				return nil
+			}
+			if row.FareClassID != nil {
+				if err := u.FareClassRepository.ReturnSeats(ctx, tx, *row.FareClassID, row.PassengerCount); err != nil {
+					return errkit.AddFuncName(err, "bookingusecase.(*BookingUsecaseImpl).ExpireHolds")
+				}
+			}
+			claimedNow = true
+			return nil
+		})
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		if claimedNow {
+			expired++
+		}
+	}
+
+	if firstErr != nil {
+		return expired, firstErr
+	}
+	return expired, nil
 }

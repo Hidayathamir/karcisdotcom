@@ -211,3 +211,51 @@ func TestBookingRepositoryImpl_FindByCodeAndUserIDForUpdateLocksRow(t *testing.T
 	assert.Equal(t, int64(5), got.UserID)
 	require.NoError(t, sqlMockDB.ExpectationsWereMet())
 }
+
+func TestBookingRepositoryImpl_ExpirePendingHoldConditionalClaim(t *testing.T) {
+	gormDB, sqlMockDB := newFakeDB(t)
+	repo := repository.NewBookingRepository(nil)
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectExec(`UPDATE "bookings" SET .* WHERE id = \$4 AND status = \$5 AND hold_expires_at <= \$6 AND "bookings"."deleted_at" IS NULL`).
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), int64(7), "PENDING_PAYMENT", now).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	sqlMockDB.ExpectCommit()
+
+	ok, err := repo.ExpirePendingHold(context.Background(), gormDB, 7, now)
+	require.NoError(t, err)
+	assert.True(t, ok, "claim winner gets one row")
+	require.NoError(t, sqlMockDB.ExpectationsWereMet())
+
+	gormDB2, sqlMockDB2 := newFakeDB(t)
+	repo2 := repository.NewBookingRepository(nil)
+	sqlMockDB2.ExpectBegin()
+	sqlMockDB2.ExpectExec(`UPDATE "bookings" SET .* WHERE id = \$4 AND status = \$5 AND hold_expires_at <= \$6 AND "bookings"."deleted_at" IS NULL`).
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), int64(7), "PENDING_PAYMENT", now).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	sqlMockDB2.ExpectCommit()
+
+	ok, err = repo2.ExpirePendingHold(context.Background(), gormDB2, 7, now)
+	require.NoError(t, err)
+	assert.False(t, ok, "claim loser (already transitioned) gets zero rows")
+	require.NoError(t, sqlMockDB2.ExpectationsWereMet())
+}
+
+func TestBookingRepositoryImpl_ListExpiredPendingHolds(t *testing.T) {
+	gormDB, sqlMockDB := newFakeDB(t)
+	repo := repository.NewBookingRepository(nil)
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	row := sampleBookingRow()
+
+	sqlMockDB.ExpectQuery(`SELECT \* FROM "bookings" WHERE status = \$1 AND hold_expires_at <= \$2 AND "bookings"."deleted_at" IS NULL ORDER BY hold_expires_at,id LIMIT \$3`).
+		WithArgs("PENDING_PAYMENT", now, 100).
+		WillReturnRows(sqlmock.NewRows(bookingColumns()).AddRow(bookingRowArgs(row)...))
+
+	rows := entity.BookingList{}
+	err := repo.ListExpiredPendingHolds(context.Background(), gormDB, &rows, now, 100)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, int64(7), rows[0].ID)
+	require.NoError(t, sqlMockDB.ExpectationsWereMet())
+}

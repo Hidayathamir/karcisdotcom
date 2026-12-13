@@ -9,6 +9,7 @@ import (
 
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
+	"github.com/Hidayathamir/karcisdotcom/internal/mock"
 	"github.com/Hidayathamir/karcisdotcom/pkg/errkit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,6 +26,14 @@ func samplePayableBooking() entity.Booking {
 
 func TestMockPayment_SuccessMarksPaid(t *testing.T) {
 	u, bookingRepo, passengerRepo, sqlMockDB := newBookingPaymentUsecase(t)
+	u.FareClassRepository.(*mock.FareClassRepositoryMock).ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+		t.Fatal("successful payment keeps the seats; must not return them")
+		return nil
+	}
+	u.FareClassRepository.(*mock.FareClassRepositoryMock).TryDecrementSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) (bool, error) {
+		t.Fatal("payment must not claim seats")
+		return false, nil
+	}
 
 	bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 		require.Equal(t, "ABC123XYZ9", code)
@@ -72,6 +81,13 @@ func TestMockPayment_SuccessMarksPaid(t *testing.T) {
 
 func TestMockPayment_FailedKeepsPendingForRetry(t *testing.T) {
 	u, bookingRepo, passengerRepo, sqlMockDB := newBookingPaymentUsecase(t)
+	// FAILED keeps the hold for retry, so seats stay claimed; they return
+	// only at expiry (sweeper) or cancel. Returning here would oversell on
+	// a successful retry.
+	u.FareClassRepository.(*mock.FareClassRepositoryMock).ReturnSeatsFunc = func(ctx context.Context, db *gorm.DB, fareClassID int64, seats int) error {
+		t.Fatal("failed payment keeps pending for retry; seats must stay claimed until expiry/cancel")
+		return nil
+	}
 
 	bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
 		*booking = samplePayableBooking()
@@ -217,4 +233,30 @@ func TestMockPayment_InvalidInputs(t *testing.T) {
 		require.Error(t, err, "%+v", tc)
 		assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode, "%+v", tc)
 	}
+}
+
+func TestMockPayment_ExpiredBookingIsConflict(t *testing.T) {
+	u, bookingRepo, passengerRepo, sqlMockDB := newBookingPaymentUsecase(t)
+
+	bookingRepo.FindByCodeAndUserIDForUpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking, code string, userID int64) error {
+		row := samplePayableBooking()
+		row.Status = entity.BookingStatusExpired
+		*booking = row
+		return nil
+	}
+	passengerRepo.CountByBookingIDFunc = func(ctx context.Context, db *gorm.DB, count *int64, bookingID int64) error {
+		t.Fatal("must not count passengers for an EXPIRED booking")
+		return nil
+	}
+	bookingRepo.UpdateFunc = func(ctx context.Context, db *gorm.DB, booking *entity.Booking) error {
+		t.Fatal("must not update an EXPIRED booking")
+		return nil
+	}
+
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectRollback()
+
+	_, err := u.MockPayment(context.Background(), dto.MockPaymentRequest{UserID: 5, Code: "ABC123XYZ9"})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusConflict, errkit.GetHTTPError(err).HTTPCode)
 }
