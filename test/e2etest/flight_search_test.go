@@ -52,7 +52,7 @@ on conflict do nothing;
 func searchFlights(t *testing.T, params url.Values) (int, flightSearchBody) {
 	t.Helper()
 
-	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/flights/search?"+params.Encode(), nil)
+	req, err := http.NewRequest(http.MethodGet, apiURL("/api/flights/search?")+params.Encode(), nil)
 	require.NoError(t, err)
 	req.Header.Set("Accept", "application/json")
 

@@ -24,7 +24,7 @@ func postCancel(t *testing.T, token, code, reason string) (int, cancelBody) {
 	bodyJSON, err := json.Marshal(dto.CancelBookingRequest{Reason: reason})
 	require.NoError(t, err)
 
-	httpReq, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/orders/"+code+"/cancel", strings.NewReader(string(bodyJSON)))
+	httpReq, err := http.NewRequest(http.MethodPost, apiURL("/api/orders/")+code+"/cancel", strings.NewReader(string(bodyJSON)))
 	require.NoError(t, err)
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")

@@ -19,7 +19,7 @@ type ticketBody struct {
 func getETicket(t *testing.T, token, code string) (int, ticketBody) {
 	t.Helper()
 
-	httpReq, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/bookings/"+code+"/ticket", nil)
+	httpReq, err := http.NewRequest(http.MethodGet, apiURL("/api/bookings/")+code+"/ticket", nil)
 	require.NoError(t, err)
 	httpReq.Header.Set("Accept", "application/json")
 	if token != "" {

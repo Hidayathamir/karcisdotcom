@@ -36,7 +36,7 @@ func TestDemoRoutesRemoved(t *testing.T) {
 	}
 
 	for _, tc := range paths {
-		req, err := http.NewRequest(tc.method, "http://127.0.0.1:3000"+tc.path, nil)
+		req, err := http.NewRequest(tc.method, e2eBaseURL()+tc.path, nil)
 		require.Nil(t, err)
 		req.Header.Set("Authorization", bearerToken(token))
 

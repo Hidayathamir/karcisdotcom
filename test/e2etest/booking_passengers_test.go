@@ -55,7 +55,7 @@ func doPassengersRequest(t *testing.T, method, url, token string, req *dto.AddBo
 func postPassengers(t *testing.T, token, code string, req dto.AddBookingPassengersRequest) (int, passengerBody) {
 	t.Helper()
 
-	status, bytes := doPassengersRequest(t, http.MethodPost, "http://127.0.0.1:3000/api/bookings/"+code+"/passengers", token, &req)
+	status, bytes := doPassengersRequest(t, http.MethodPost, apiURL("/api/bookings/")+code+"/passengers", token, &req)
 	body := passengerBody{}
 	require.NoError(t, json.Unmarshal(bytes, &body), "body: %s", string(bytes))
 	return status, body
@@ -64,7 +64,7 @@ func postPassengers(t *testing.T, token, code string, req dto.AddBookingPassenge
 func getPassengers(t *testing.T, token, code string) (int, passengerListBody) {
 	t.Helper()
 
-	status, bytes := doPassengersRequest(t, http.MethodGet, "http://127.0.0.1:3000/api/bookings/"+code+"/passengers", token, nil)
+	status, bytes := doPassengersRequest(t, http.MethodGet, apiURL("/api/bookings/")+code+"/passengers", token, nil)
 	body := passengerListBody{}
 	require.NoError(t, json.Unmarshal(bytes, &body), "body: %s", string(bytes))
 	return status, body

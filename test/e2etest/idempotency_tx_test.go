@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/Hidayathamir/karcisdotcom/internal/config"
 	"github.com/Hidayathamir/karcisdotcom/internal/dto"
 	"github.com/Hidayathamir/karcisdotcom/internal/entity"
 	"github.com/Hidayathamir/karcisdotcom/pkg/constant/consumergroup"
@@ -20,8 +21,12 @@ import (
 // produceWithKey publishes one raw record with an explicit idempotency key.
 func produceWithKey(t *testing.T, topic string, payload []byte, key string) {
 	t.Helper()
-	cfg := config.NewConfig()
-	client, err := kgo.NewClient(kgo.SeedBrokers(cfg.GetKafkaBootstrapServers()))
+	// The reason the host test connects to the published dev port is because the containers advertise kafka:29092, which only resolves inside Compose.
+	seed := "127.0.0.1:29093"
+	if v := strings.TrimSpace(os.Getenv("E2E_KAFKA_BOOTSTRAP")); v != "" {
+		seed = v
+	}
+	client, err := kgo.NewClient(kgo.SeedBrokers(seed), kgo.AllowAutoTopicCreation())
 	require.NoError(t, err)
 	defer client.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

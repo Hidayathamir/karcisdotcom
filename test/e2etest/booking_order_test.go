@@ -24,7 +24,7 @@ type orderBody struct {
 func getOrders(t *testing.T, token, query string) (int, orderListBody) {
 	t.Helper()
 
-	url := "http://127.0.0.1:3000/api/orders"
+	url := apiURL("/api/orders")
 	if query != "" {
 		url += "?" + query
 	}
@@ -49,7 +49,7 @@ func getOrders(t *testing.T, token, query string) (int, orderListBody) {
 func getOrder(t *testing.T, token, code string) (int, orderBody) {
 	t.Helper()
 
-	httpReq, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/orders/"+code, nil)
+	httpReq, err := http.NewRequest(http.MethodGet, apiURL("/api/orders/")+code, nil)
 	require.NoError(t, err)
 	httpReq.Header.Set("Accept", "application/json")
 	if token != "" {

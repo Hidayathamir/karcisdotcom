@@ -1,8 +1,9 @@
 package config
 
 const (
-	AppName = "app.name"
-	AppEnv  = "app.env"
+	AppName        = "app.name"
+	AppExternalURL = "app.external_url"
+	AppEnv         = "app.env"
 
 	AuthEnforceEmailVerification = "auth.enforce_email_verification"
 
@@ -25,6 +26,8 @@ const (
 	EmailSMTPPort        = "email.smtp.port"
 	EmailFrom            = "email.from"
 	EmailVerificationURL = "email.verification_url"
+	// EmailVerificationURLEnvSet marks an env-provided email.verification_url so GetEmailVerificationURL can prefer it over the origin-derived URL.
+	EmailVerificationURLEnvSet = "email.verification_url_env_set"
 
 	KafkaBootstrapServers   = "kafka.bootstrap.servers"
 	KafkaAutoOffsetReset    = "kafka.auto.offset.reset"

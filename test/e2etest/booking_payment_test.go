@@ -25,7 +25,7 @@ func postMockPayment(t *testing.T, token, code string, req dto.MockPaymentReques
 	bodyJSON, err := json.Marshal(req)
 	require.NoError(t, err)
 
-	httpReq, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/bookings/"+code+"/payment/mock", strings.NewReader(string(bodyJSON)))
+	httpReq, err := http.NewRequest(http.MethodPost, apiURL("/api/bookings/")+code+"/payment/mock", strings.NewReader(string(bodyJSON)))
 	require.NoError(t, err)
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")
@@ -259,7 +259,7 @@ func TestMockPaymentEmptyBodyUsesDefaultSuccess(t *testing.T) {
 	token, _ := loginAndGetDefaultUser(t)
 	booking := createPaidReadyBooking(t, token, 1)
 
-	httpReq, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/bookings/"+booking.Code+"/payment/mock", strings.NewReader(""))
+	httpReq, err := http.NewRequest(http.MethodPost, apiURL("/api/bookings/")+booking.Code+"/payment/mock", strings.NewReader(""))
 	require.NoError(t, err)
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")

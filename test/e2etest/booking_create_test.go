@@ -26,7 +26,7 @@ func postBooking(t *testing.T, token string, req dto.CreateBookingRequest) (int,
 	bodyJSON, err := json.Marshal(req)
 	require.NoError(t, err)
 
-	httpReq, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/bookings", strings.NewReader(string(bodyJSON)))
+	httpReq, err := http.NewRequest(http.MethodPost, apiURL("/api/bookings"), strings.NewReader(string(bodyJSON)))
 	require.NoError(t, err)
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")

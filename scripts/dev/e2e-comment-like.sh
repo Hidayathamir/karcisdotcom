@@ -1,15 +1,34 @@
 #!/usr/bin/env bash
 # Run just the comment-like e2e tests (TestCommentLike*) against a full stack.
 #
-# Reuses running infra if present; applies migrations; starts app servers;
-# runs `go test -run CommentLike ./test/e2etest/...`. Clean-slate full e2e is
-# `make e2e-full`.
+# Rebuilds the stack; runs `go test -run CommentLike ./test/e2etest/...`.
+# Clean-slate full e2e is `make e2e-full`.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-PORT=3000
-BASE="http://127.0.0.1:${PORT}"
+export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-karcisdotcom}"
+export COMPOSE_FILES="${COMPOSE_FILES:-docker-compose.yml -f docker-compose.dev.yml}"
+export COMPOSE_PROFILES="${COMPOSE_PROFILES:---profile dev-ui}"
+export E2E_DATABASE_PORT="${E2E_DATABASE_PORT:-${DB_HOST_PORT:-25432}}"
+export E2E_REDIS_PORT="${E2E_REDIS_PORT:-${REDIS_HOST_PORT:-26379}}"
+export E2E_KAFKA_BOOTSTRAP="${E2E_KAFKA_BOOTSTRAP:-127.0.0.1:${KAFKA_HOST_PORT:-29093}}"
+# The reason a wrapper builds the Compose args is because make, e2e scripts, and trace-logs must all select the same project, files, and profiles.
+compose() {
+	local args=(compose -p "$COMPOSE_PROJECT_NAME")
+	local file profile
+	for file in $COMPOSE_FILES; do
+		[[ "$file" != "-f" ]] && args+=(-f "$file")
+	done
+	for profile in $COMPOSE_PROFILES; do
+		[[ "$profile" != "--profile" ]] && args+=(--profile "$profile")
+	done
+	docker "${args[@]}" "$@"
+}
+export APP_PORT="${APP_PORT:-23001}"
+BASE="http://127.0.0.1:${APP_PORT}"
+export E2E_BASE_URL="${BASE}"
+export E2E_MAILPIT_URL="http://127.0.0.1:${MAILPIT_UI_PORT:-28025}/api/v1"
 LOG=logs/e2e_comment_like.jsonl
 
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
@@ -28,17 +47,7 @@ wait_http() {
 	return 1
 }
 
-log "starting infrastructure"
-make docker-compose-up
-
-# The servers probe the collector at startup and panic when it is not ready.
-wait_http "http://127.0.0.1:4318/" "otel collector" 180
-wait_http "http://127.0.0.1:9200" "elasticsearch" 180
-
-log "applying migrations"
-make migrate
-
-log "starting app servers (webserver + 3 workers)"
+log "rebuilding and restarting the stack"
 make run-all
 
 log "waiting for the API"

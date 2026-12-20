@@ -23,7 +23,7 @@ type flightFareBody struct {
 func getFare(t *testing.T, scheduleID int64, params url.Values) (int, flightFareBody) {
 	t.Helper()
 
-	path := fmt.Sprintf("http://127.0.0.1:3000/api/flights/%d/fare", scheduleID)
+	path := fmt.Sprintf("%s/api/flights/%d/fare", e2eBaseURL(), scheduleID)
 	if params != nil && params.Encode() != "" {
 		path += "?" + params.Encode()
 	}
@@ -120,7 +120,7 @@ func TestFlightFareInvalidInput(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, status)
 
 	// A non-numeric schedule id is rejected by the controller.
-	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/flights/abc/fare", nil)
+	req, err := http.NewRequest(http.MethodGet, apiURL("/api/flights/abc/fare"), nil)
 	require.NoError(t, err)
 	req.Header.Set("Accept", "application/json")
 	res, err := http.DefaultClient.Do(req)
