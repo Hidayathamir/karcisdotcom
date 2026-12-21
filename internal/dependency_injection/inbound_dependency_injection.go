@@ -41,6 +41,7 @@ func SetupConsumers(cfg *config.Config, usecases *Usecases) *Consumers {
 
 type Middlewares struct {
 	AuthMiddleware           fiber.Handler
+	CORSMiddleware           fiber.Handler
 	TraceIDMiddleware        fiber.Handler
 	OtelFiberMiddleware      fiber.Handler
 	RecoverMiddleware        fiber.Handler
@@ -50,6 +51,7 @@ type Middlewares struct {
 
 func SetupMiddlewares(cfg *config.Config, redisClient *redis.Client, usecases *Usecases) *Middlewares {
 	authMiddleware := middleware.NewAuth(usecases.UserUsecase)
+	corsMiddleware := middleware.NewCORS(cfg)
 	traceIDMiddleware := middleware.NewTraceID()
 	otelFiberMiddleware := middleware.NewOtelFiberMiddleware()
 	recoverMiddleware := middleware.NewRecover()
@@ -58,6 +60,7 @@ func SetupMiddlewares(cfg *config.Config, redisClient *redis.Client, usecases *U
 
 	return &Middlewares{
 		AuthMiddleware:           authMiddleware,
+		CORSMiddleware:           corsMiddleware,
 		TraceIDMiddleware:        traceIDMiddleware,
 		OtelFiberMiddleware:      otelFiberMiddleware,
 		RecoverMiddleware:        recoverMiddleware,

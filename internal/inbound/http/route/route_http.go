@@ -15,7 +15,8 @@ func Setup(app *fiber.App, controllers *dependency_injection.Controllers, middle
 	setupHomeRoute(root)
 	setupSwaggerRoute(root)
 
-	api := root.Group("/api", middlewares.OtelFiberMiddleware, middlewares.TraceIDMiddleware)
+	// The reason CORS runs first on the API group is because preflight carries no Authorization header and must not hit auth.
+	api := root.Group("/api", middlewares.CORSMiddleware, middlewares.OtelFiberMiddleware, middlewares.TraceIDMiddleware)
 
 	setupGuestRoute(api, controllers, middlewares)
 
