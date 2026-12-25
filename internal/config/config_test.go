@@ -136,17 +136,35 @@ func TestConfig_OutboxCleanupIsClampedAndDisableable(t *testing.T) {
 	assert.Equal(t, 86400, cfg.GetOutboxCleanupIntervalSeconds(), "absurd interval must not overflow into ticker panic")
 }
 
-func TestConfig_GetWebCORSAllowedOrigins_EmptyStaysEmpty(t *testing.T) {
-	t.Setenv("CORS_ALLOWED_ORIGINS", "")
+func TestConfig_GetWebCORSAllowedOrigins_EmptyEnvFallsBackToFile(t *testing.T) {
+	t.Setenv("WEB_CORS_ALLOWED_ORIGINS", "")
 
+	cfg := config.NewConfig()
+
+	assert.Equal(t, "*", cfg.GetWebCORSAllowedOrigins())
+}
+
+func TestConfig_GetWebCORSAllowedOrigins_SetEmptyStaysEmpty(t *testing.T) {
 	cfg := config.NewConfig()
 	cfg.SetWebCORSAllowedOrigins("")
 
 	assert.Equal(t, "", cfg.GetWebCORSAllowedOrigins())
 }
 
+func TestConfig_NewConfigToleratesEmptyEnv(t *testing.T) {
+	t.Setenv("APP_ENV", "")
+	t.Setenv("AUTH_JWT_SECRET", "")
+	t.Setenv("DATABASE_HOST", "")
+	t.Setenv("EMAIL_VERIFICATION_URL", "")
+	t.Setenv("AWS_EXTERNAL_ENDPOINT", "")
+
+	cfg := config.NewConfig()
+
+	assert.True(t, cfg.IsDevelopment())
+}
+
 func TestConfig_GetWebCORSAllowedOrigins_FromEnv(t *testing.T) {
-	t.Setenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+	t.Setenv("WEB_CORS_ALLOWED_ORIGINS", "http://localhost:5173")
 
 	cfg := config.NewConfig()
 

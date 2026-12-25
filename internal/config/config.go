@@ -23,6 +23,9 @@ func NewConfig() *Config {
 
 	v.SetConfigName("config")
 	v.SetConfigType("json")
+	// The reason env binding is automatic with "." replaced by "_" is because every config key must be overridable per environment (ratelimit.enabled, log.level, database.pool.max, ...) without editing settings/config.json.
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.AutomaticEnv()
 	v.AddConfigPath("./settings")
 	v.AddConfigPath("./../settings")
 	v.AddConfigPath("./../../settings")
@@ -36,12 +39,8 @@ func NewConfig() *Config {
 		panic(err)
 	}
 
-	if secret := os.Getenv("AUTH_JWT_SECRET"); secret != "" {
-		config.SetAuthJWTSecret(secret)
-	}
-
-	applyEnvOverrides(config)
-	// The reason validation runs here is because every binary must fail at boot on a bad email URL, not panic per-message inside a consumer.
+	// The reason validation runs here is because every binary must fail at boot on a bad origin or email URL, not panic per-message inside a consumer.
+	_ = config.GetAWSExternalEndpoint()
 	_ = config.GetEmailVerificationURL()
 
 	if config.GetAuthJWTSecret() == "" && config.IsDevelopment() {
@@ -215,16 +214,17 @@ func (c *Config) GetEmailFrom() string {
 }
 
 func (c *Config) GetEmailVerificationURL() string {
-	// The reason an env-provided value wins outright is because EMAIL_VERIFICATION_URL is the operator's explicit override, while the file value must yield to the derived origin.
-	if c.GetBool(EmailVerificationURLEnvSet) {
-		return normalizeEnvEmailURL(c.GetString(EmailVerificationURL))
+	// The reason a configured value wins outright is because EMAIL_VERIFICATION_URL is the operator's explicit override, and settings/config.json no longer carries this key.
+	if value := strings.TrimSpace(c.GetString(EmailVerificationURL)); value != "" {
+		return normalizeVerificationURL(value)
 	}
-	// The reason the fallback derives from the normalized origin is because Compose passes one raw APP_EXTERNAL_URL that may carry a trailing slash or /image suffix.
-	if origin := c.GetAppExternalOrigin(); origin != "" {
+	// The reason the fallback derives from the normalized origin is because Compose passes one raw AWS_EXTERNAL_ENDPOINT that may carry a trailing slash or /image suffix.
+	if external := c.GetAWSExternalEndpoint(); external != "" {
+		origin := strings.TrimSuffix(external, "/image")
 		return origin + "/api/users/_verify_email"
 	}
-	// The reason the file value is validated here is because an unchecked typo would pass boot in host-dev and then break every verification email per-message.
-	return validateVerificationURL(c.GetString(EmailVerificationURL))
+	// The reason a localhost literal is the last resort is because host-dev has no external origin and no configured URL, and boot must not panic for a missing optional override.
+	return "http://localhost:23001/api/users/_verify_email"
 }
 
 func isHTTPorHTTPS(scheme string) bool {
@@ -241,20 +241,10 @@ func validParsedPort(parsed *url.URL) bool {
 	return err == nil && n >= 1 && n <= 65535
 }
 
-func validateVerificationURL(value string) string {
+// The reason a bare-origin value gains the verify path is because operators migrating the old Compose habit pass an origin, and a link without the path silently breaks verification.
+func normalizeVerificationURL(value string) string {
 	value = strings.TrimRight(strings.TrimSpace(value), "/")
 	parsed := parseHTTPURL(value, "email.verification_url")
-	// The reason a bare origin is rejected here is because smtp_engine appends only ?token=, so a pathless file value produces a root link that verifies nothing.
-	if parsed.Path == "" {
-		panic("invalid email.verification_url " + value + ": want http(s)://host/path with a non-empty path")
-	}
-	return canonicalURL(parsed)
-}
-
-// The reason a bare-origin env value gains the verify path is because operators migrating the old Compose habit pass an origin, and a link without the path silently breaks verification.
-func normalizeEnvEmailURL(value string) string {
-	value = strings.TrimRight(strings.TrimSpace(value), "/")
-	parsed := parseHTTPURL(value, "EMAIL_VERIFICATION_URL")
 	if parsed.Path == "" {
 		parsed.Path = "/api/users/_verify_email"
 	}
@@ -276,7 +266,7 @@ func canonicalURL(parsed *url.URL) string {
 	return copied.String()
 }
 
-// The reason normalization lives here is because Compose derives both the image endpoint and the email URL from one APP_EXTERNAL_URL origin.
+// The reason normalization lives here is because Compose derives both the image endpoint and the email URL from one AWS_EXTERNAL_ENDPOINT origin.
 func normalizeExternalOrigin(value string) string {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -299,9 +289,55 @@ func normalizeExternalOrigin(value string) string {
 	return canonicalURL(parsed)
 }
 
-// GetAppExternalOrigin returns the normalized APP_EXTERNAL_URL origin, or "" when unset.
-func (c *Config) GetAppExternalOrigin() string {
-	return normalizeExternalOrigin(c.GetString(AppExternalURL))
+func (c *Config) GetAWSRegion() string {
+	return c.GetString(AWSRegion)
+}
+
+func (c *Config) GetAWSBaseEndpoint() string {
+	return c.GetString(AWSBaseEndpoint)
+}
+
+// GetAWSExternalEndpoint returns the browser-facing origin plus /image.
+// Empty means the internal endpoint is browser-reachable (host dev).
+func (c *Config) GetAWSExternalEndpoint() string {
+	origin := normalizeExternalOrigin(c.GetString(AWSExternalEndpoint))
+	if origin == "" {
+		return ""
+	}
+	return origin + "/image"
+}
+
+func (c *Config) SetAWSExternalEndpoint(value string) {
+	c.Set(AWSExternalEndpoint, value)
+}
+
+// GetAWSBrowserEndpoint returns the endpoint for URLs handed to browsers:
+// the external endpoint when set, else the internal one.
+func (c *Config) GetAWSBrowserEndpoint() string {
+	if external := c.GetAWSExternalEndpoint(); external != "" {
+		return external
+	}
+	return c.GetAWSBaseEndpoint()
+}
+
+// GetAWSProxyEndpoint returns the internal endpoint the image proxy forwards
+// to. It is the internal endpoint only when a browser-facing external
+// endpoint is set, because otherwise the browser reaches MinIO directly.
+func (c *Config) GetAWSProxyEndpoint() string {
+	if c.GetAWSExternalEndpoint() == "" {
+		return ""
+	}
+	return c.GetAWSBaseEndpoint()
+}
+
+// GetAWSEndpoints returns every endpoint a stored image URL may carry:
+// browser-facing first, then the internal one.
+func (c *Config) GetAWSEndpoints() []string {
+	endpoints := []string{}
+	if external := c.GetAWSExternalEndpoint(); external != "" {
+		endpoints = append(endpoints, external)
+	}
+	return append(endpoints, c.GetAWSBaseEndpoint())
 }
 
 func (c *Config) GetKafkaBootstrapServers() string {

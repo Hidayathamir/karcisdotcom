@@ -74,7 +74,7 @@ See [AGENTS.md](AGENTS.md#how-to-run-the-project): `make docker-compose-up`,
 
 ## Frontend / CORS
 
-- API allows any origin by default: `web.cors.allowed_origins: "*"` in `settings/config.json`, forwarded in Docker as `CORS_ALLOWED_ORIGINS` (default `*`).
-- Restrict it before production, e.g. `CORS_ALLOWED_ORIGINS=http://localhost:5173 make run-all`. An explicitly empty value (`CORS_ALLOWED_ORIGINS=`) allows no origin (fail closed); unset defaults to `*`.
+- API allows any origin by default: `web.cors.allowed_origins: "*"` in `settings/config.json`, forwarded in Docker as `WEB_CORS_ALLOWED_ORIGINS` (default `*`).
+- Restrict it before production, e.g. `WEB_CORS_ALLOWED_ORIGINS=http://localhost:5173 make run-all`.
 - Auth is a Bearer token (`Authorization` header), not cookies — no credentials mode needed.
 - A browser frontend on another port (e.g. Vite on `:5173`) can call `http://localhost:23001/api/...` directly. No proxy needed.
